@@ -187,7 +187,7 @@ def lams_empty():
     return []
 
 
-def solve_orbits(reps, degree, sym, steps=100):
+def solve_orbits(reps, degree, sym, steps=int(os.environ.get("EQW_STEPS", "100"))):
     """Levenberg-Marquardt on the orbit representatives (l1, l2); l3 = 1 - l1 - l2. Returns reps and residual."""
     from scipy.optimize import least_squares
     reps = [tuple(r) for r in reps]

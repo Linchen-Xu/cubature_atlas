@@ -99,7 +99,7 @@ class Sys:
     def solve(self, u):
         from scipy.optimize import least_squares
         res = least_squares(lambda v: self.rj(v)[0], u, jac=lambda v: self.rj(v)[1], bounds=(-1, 1), method="trf",
-                            xtol=1e-15, ftol=1e-15, gtol=1e-15, max_nfev=150)
+                            xtol=1e-15, ftol=1e-15, gtol=1e-15, max_nfev=int(os.environ.get("EQW_NFEV", "150")))
         return res.x, float(np.abs(self.rj(res.x)[0]).max())
 
 
@@ -131,7 +131,7 @@ def lattice_orbits(m, sym):
     return kinds, np.array(par, dtype=float), centre
 
 
-def search(degree, m, sym, log=print):
+def search(degree, m, sym, log=print, remove=True):
     kinds, par, centre = lattice_orbits(m, sym)
     K = len(kinds)
     wob = 0.15 / m * np.sin(1.7 * np.arange(2 * K) ** 1.3 + 0.5)
@@ -141,6 +141,8 @@ def search(degree, m, sym, log=print):
     if res > TOL:
         return None
     best = (sy, u.copy())
+    if not remove:
+        return best
     batch = max(1, K // 8)
     neq = len(basis(degree, sym))
     ncap = {"free": 2, "c2": 1, "d4": 1}[sym]
@@ -193,9 +195,10 @@ def main():
     ap.add_argument("--degree", type=int, required=True)
     ap.add_argument("--lattice", type=int, required=True, help="m of the m x m cell-centre lattice start")
     ap.add_argument("--sym", choices=["free", "c2", "d4"], default="c2")
+    ap.add_argument("--no-remove", action="store_true", help="only solve the lattice start, do not remove orbits (high degrees)")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
-    got = search(a.degree, a.lattice, a.sym)
+    got = search(a.degree, a.lattice, a.sym, remove=not a.no_remove)
     if got is None:
         print("no solution")
         return 1
