@@ -30,8 +30,16 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import equal_weights_search3d as base  # noqa: E402
 
 H = 1e-30
+DUAL = False
 PERMS3 = list(itertools.permutations(range(3)))
 PERMS4 = list(itertools.permutations(range(4)))
+GROUPS = {
+    "S4": PERMS4,
+    "D2": [(0, 1, 2, 3), (1, 0, 3, 2), (2, 3, 0, 1), (3, 2, 1, 0)],
+    "C2": [(0, 1, 2, 3), (1, 0, 3, 2)],
+}
+GROUP = "S4"
+
 
 
 # ------------------------------------------------------------------ cube
@@ -86,7 +94,9 @@ class CubeSym:
 class TetraSym:
     def __init__(self, n, m):
         self.n, self.m = n, m
-        self.N = 24 * m
+        self.G = GROUPS[GROUP]
+        self.g = len(self.G)
+        self.N = self.g * m
         self.keys = self._independent_keys(n)
         self.nunk = 3 * m
 
@@ -94,11 +104,14 @@ class TetraSym:
 
     @classmethod
     def _independent_keys(cls, n):
-        if n in cls._cache:
-            return cls._cache[n]
+        if (n, GROUP) in cls._cache:
+            return cls._cache[(n, GROUP)]
         allkeys = base.tetra_keys(n)
-        dim = sum(1 for i in range(n // 2 + 1) for j in range((n - 2 * i) // 3 + 1) for k in range((n - 2 * i - 3 * j) // 4 + 1)) - 1
-        ns = int(1.6 * dim) + 20
+        if GROUP == "S4":
+            dim = sum(1 for i in range(n // 2 + 1) for j in range((n - 2 * i) // 3 + 1) for k in range((n - 2 * i - 3 * j) // 4 + 1)) - 1
+        else:
+            dim = None
+        ns = int(1.6 * (dim if dim else math.comb(n + 3, 3) // len(GROUPS[GROUP]) * 1.3)) + 40
         u = qmc.Halton(d=3, scramble=False, seed=0).random(ns + 1)[1:]
         u.sort(axis=1)
         pts = np.stack([u[:, 0], u[:, 1] - u[:, 0], u[:, 2] - u[:, 1]], axis=1)
@@ -106,30 +119,35 @@ class TetraSym:
         nrm = np.linalg.norm(mat, axis=1, keepdims=True)
         mat = np.where(nrm > 1e-9, mat / np.maximum(nrm, 1e-300), 0.0)
         _, _, piv = qr(mat.T, mode="economic", pivoting=True)
+        if dim is None:
+            dg = np.abs(np.diag(_))
+            dim = int(np.sum(dg > 1e-8 * dg[0]))
         keys = [allkeys[i] for i in sorted(piv[:dim])]
-        cls._cache[n] = keys
+        cls._cache[(n, GROUP)] = keys
         return keys
 
     @staticmethod
     def _psi_static(X, n, keys):
         B = np.concatenate([1 - X.sum(axis=1, keepdims=True), X], axis=1)
         out = 0
-        for p in PERMS4:
+        G = GROUPS[GROUP]
+        for p in G:
             out = out + base.tetra_basis(B[:, list(p)][:, 1:], n, keys)
-        return out / 24.0
+        return out / len(G)
 
     def psi(self, B):
         out = 0
-        for p in PERMS4:
+        for p in self.G:
             out = out + base.tetra_basis(B[:, list(p)][:, 1:], self.n, self.keys)
-        return out / 24.0
+        return out / self.g
 
     def start(self):
         u = qmc.Halton(d=3, scramble=False).random(self.m + 1)[1:]
         u.sort(axis=1)
         pts = np.stack([u[:, 0], u[:, 1] - u[:, 0], u[:, 2] - u[:, 1]], axis=1)
         b = np.concatenate([1 - pts.sum(axis=1, keepdims=True), pts], axis=1)
-        b = -np.sort(-b, axis=1)
+        if GROUP == "S4":
+            b = -np.sort(-b, axis=1)
         return np.sqrt(np.clip(b, 1e-6, None)).ravel()
 
     def resid_jac(self, s, jac=True):
@@ -137,14 +155,14 @@ class TetraSym:
         sq = S * S
         tot = sq.sum(axis=1, keepdims=True)
         B = sq / tot
-        r = 24 * self.psi(B).sum(axis=1) / self.N
+        r = self.g * self.psi(B).sum(axis=1) / self.N
         if not jac:
             return r
         J = np.zeros((len(r), 4 * self.m))
         for a in range(4):
             Bc = B.astype(complex)
             Bc[:, a] += 1j * H
-            d = 24 * self.psi(Bc).imag / H / self.N  # derivative wrt b_a with the other b fixed
+            d = self.g * self.psi(Bc).imag / H / self.N  # derivative wrt b_a with the other b fixed
             # b_a depends on s_c; b_c' (c' != a) also changes via the common denominator
             for c in range(4):
                 db = -sq[:, a] * 2 * S[:, c] / tot[:, 0] ** 2
@@ -155,7 +173,84 @@ class TetraSym:
 
     def nodes(self, s):
         B = TetraProblemBary(s)
-        pts = [B[:, list(p)][:, 1:] for p in PERMS4]
+        pts = [B[:, list(p)][:, 1:] for p in self.G]
+        return np.concatenate(pts)
+
+
+class TetraMix(TetraSym):
+    """T_d orbits of all four types: (a,b,c,d) 24 nodes, (a,a,b,c) 12, (a,a,b,b) 6, (a,a,a,b) 4."""
+
+    COLS = [[0, 1, 2, 3], [0, 0, 1, 2], [0, 0, 1, 1], [0, 0, 0, 1]]
+    SIZE = [24, 12, 6, 4]
+
+    def __init__(self, n, counts):
+        self.n = n
+        self.counts = tuple(counts)
+        self.keys = self._independent_keys(n)
+        self.types = np.concatenate([[t] * c for t, c in enumerate(counts)]).astype(int)
+        self.size = np.array(self.SIZE)[self.types]
+        self.N = int(self.size.sum())
+        self.m = len(self.types)
+        rows, cols, k = [], [], 0
+        for o, t in enumerate(self.types):
+            ncol = max(self.COLS[t]) + 1
+            for j in range(4):
+                rows.append(4 * o + j)
+                cols.append(k + self.COLS[t][j])
+            k += ncol
+        import scipy.sparse as sp
+        self.P = sp.csr_matrix((np.ones(len(rows)), (rows, cols)), shape=(4 * self.m, k))
+        self.nunk = k
+
+    def start(self):
+        u = qmc.Halton(d=3, scramble=False).random(self.m + 1)[1:]
+        u.sort(axis=1)
+        pts = np.stack([u[:, 0], u[:, 1] - u[:, 0], u[:, 2] - u[:, 1]], axis=1)
+        b = np.concatenate([1 - pts.sum(axis=1, keepdims=True), pts], axis=1)
+        b = -np.sort(-b, axis=1)
+        # only the first columns of the sorted vector matter for the tied types: use the sorted values directly
+        sfull = np.sqrt(np.clip(b, 1e-6, None))
+        x = np.zeros(self.nunk)
+        k = 0
+        for o, t in enumerate(self.types):
+            ncol = max(self.COLS[t]) + 1
+            first = [self.COLS[t].index(c) for c in range(ncol)]
+            x[k:k + ncol] = sfull[o, first]
+            k += ncol
+        return x
+
+    def expand(self, x):
+        return self.P @ x
+
+    def resid_jac(self, x, jac=True):
+        s = self.expand(x)
+        S = s.reshape(-1, 4)
+        sq = S * S
+        tot = sq.sum(axis=1, keepdims=True)
+        B = sq / tot
+        w = self.size / self.N
+        r = (w[None, :] * self.psi(B)).sum(axis=1)
+        if not jac:
+            return r
+        J = np.zeros((len(r), 4 * self.m))
+        for a in range(4):
+            Bc = B.astype(complex)
+            Bc[:, a] += 1j * H
+            d = self.psi(Bc).imag / H * w[None, :]
+            for c in range(4):
+                db = -sq[:, a] * 2 * S[:, c] / tot[:, 0] ** 2
+                if a == c:
+                    db = db + 2 * S[:, a] / tot[:, 0]
+                J[:, c::4] += d * db[None, :]
+        return r, np.asarray(self.P.T.dot(J.T)).T
+
+    def nodes(self, x):
+        B = TetraProblemBary(self.expand(x))
+        pts = []
+        for o in range(self.m):
+            im = np.array([B[o][list(p)] for p in PERMS4])
+            u = np.unique(np.round(im, 10), axis=0)
+            pts.append(im[np.unique(np.round(im, 10), axis=0, return_index=True)[1]][:, 1:])
         return np.concatenate(pts)
 
 
@@ -179,6 +274,41 @@ def solve(prob, x0, max_nfev):
     return x, float(np.abs(prob.resid_jac(x, False)).max())
 
 
+def solve_dual(prob, x0, max_it=300, log=None):
+    """Levenberg-Marquardt dx = -J^T (J J^T + lam I)^-1 r for the strongly underdetermined symmetric system."""
+    from scipy.linalg import cho_factor, cho_solve
+    x = x0.copy()
+    lam = None
+    for it in range(max_it):
+        r, J = prob.resid_jac(x)
+        res = float(np.abs(r).max())
+        if log:
+            log("  it %d residual %.3e" % (it, res))
+        if res < 1e-15:
+            return x, res
+        JJ = J @ J.T
+        K = len(r)
+        if lam is None:
+            lam = 1e-3 * np.trace(JJ) / K
+        f0 = float(r @ r)
+        for _ in range(20):
+            try:
+                y = cho_solve(cho_factor(JJ + lam * np.eye(K)), r)
+            except Exception:
+                lam *= 10
+                continue
+            xn = x - J.T @ y
+            rn = prob.resid_jac(xn, False)
+            if float(rn @ rn) < f0:
+                x = xn
+                lam = max(lam / 10, 1e-7 * np.trace(JJ) / K)
+                break
+            lam *= 4
+        else:
+            break
+    return x, float(np.abs(prob.resid_jac(x, False)).max())
+
+
 def distinct(nodes, tol=1e-7):
     d, _ = cKDTree(nodes).query(nodes, k=2)
     return float(d[:, 1].min()) > tol
@@ -199,7 +329,7 @@ def find_min(domain, n, m_start=None, max_nfev=80, log=print):
     def attempt(mm):
         prob = make(domain, n, mm)
         t0 = time.time()
-        x, res = solve(prob, prob.start(), max_nfev)
+        x, res = (solve_dual(prob, prob.start(), 300) if DUAL else solve(prob, prob.start(), max_nfev))
         ok = res < 1e-14 and distinct(prob.nodes(x))
         log("%s degree %d m %d N %d residual %.2e %s (%.1fs)" % (domain, n, mm, prob.N, res, "ok" if ok else "no", time.time() - t0))
         return prob, x, ok
@@ -228,7 +358,12 @@ def main():
     ap.add_argument("--start", type=int, default=None, help="first number of generic orbits m")
     ap.add_argument("--max-nfev", type=int, default=80)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--dual", action="store_true")
+    ap.add_argument("--group", default="S4", choices=list(GROUPS), help="tetrahedron subgroup")
     a = ap.parse_args()
+    global DUAL, GROUP
+    DUAL = a.dual
+    GROUP = a.group
     prob, x = find_min(a.domain, a.degree, a.start, a.max_nfev)
     if prob is None:
         print("no rule found")
