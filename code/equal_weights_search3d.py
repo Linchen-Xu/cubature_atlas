@@ -383,9 +383,9 @@ def rule_record(domain, n, nodes, command):
     vol = 8.0 if domain == "cube" else 1.0 / 6.0
     w = vol / N
     if domain == "cube":
-        inside = np.abs(nodes).max() <= 1
+        inside = np.abs(nodes).max() <= 1 + 1e-12
     else:
-        inside = nodes.min() >= 0 and nodes.sum(axis=1).max() <= 1
+        inside = nodes.min() >= -1e-12 and nodes.sum(axis=1).max() <= 1 + 1e-12
     q = "PI" if inside else "PO"
     return {
         "id": "CA-%s-%02d-%d-%s-%s" % ("C3" if domain == "cube" else "T3", n, N, q, TAG),
