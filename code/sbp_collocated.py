@@ -34,6 +34,7 @@ for _var in (
 
 import numpy as np
 from scipy.optimize import nnls
+from scipy.sparse import csr_matrix
 from scipy.linalg import qr as scipy_qr, solve_triangular
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -420,7 +421,8 @@ class SimplexInvariantBasis:
             v_p, _, _ = _simplex_pkd_raw(dim, degree, bary[:, list(sg)])
             avg += v_p
         avg /= len(perms)
-        proj_rows = []
+        # sparse projection: every invariant combines only raw functions of its own degree
+        data, cols, indptr = [], [], [0]
         for deg in range(degree + 1):
             r = ranks[deg]
             if r == 0:
@@ -429,12 +431,14 @@ class SimplexInvariantBasis:
             blk = avg[idx, :]
             u, _, _ = np.linalg.svd(blk, full_matrices=False)
             for col in range(r):
-                vec = np.zeros(len(degs))
-                vec[idx] = u[:, col]
-                if deg == 0 and vec[0] < 0.0:
-                    vec = -vec
-                proj_rows.append(vec)
-        self.proj = np.array(proj_rows)
+                coef = u[:, col]
+                if deg == 0 and coef[0] < 0.0:
+                    coef = -coef
+                data.append(coef)
+                cols.append(idx)
+                indptr.append(indptr[-1] + len(idx))
+        self.proj = csr_matrix((np.concatenate(data), np.concatenate(cols), np.array(indptr)),
+                               shape=(len(indptr) - 1, len(degs)))
         self.exact = np.zeros(self.m)
         self.exact[0] = math.sqrt(self.vol)
 
@@ -860,9 +864,11 @@ def _lm_solve(prob, theta0, max_iter=250, tol=1e-14):
     r, jac = prob.residual_and_jacobian(theta)
     cost = 0.5 * float(r @ r)
     lam = 1e-3
-    for _ in range(max_iter):
+    for it in range(max_iter):
         if float(np.max(np.abs(r))) < tol:
             break
+        if os.environ.get("SBP_VERBOSE") and it % 10 == 0:
+            print("  lm iteration %d residual %.3e" % (it, float(np.max(np.abs(r)))), flush=True)
         col_norms = np.linalg.norm(jac, axis=0)
         scale = np.where(col_norms > 1e-12, col_norms, 1.0)
         js = jac / scale[None, :]
