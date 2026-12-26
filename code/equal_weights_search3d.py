@@ -353,7 +353,7 @@ def find_min(domain, n, n_start=None, n_max=None, log=print, max_nfev=60):
             return prob, np.zeros(0), 0.0 if N == 1 else 1.0
         t0 = time.time()
         if isinstance(prob, TetraBlocks):
-            x, res = solve_dual(prob, prob.start(), max_nfev)
+            x, res = solve_dual(prob, prob.start(), max_nfev, log=lambda m: log("%s N %d%s" % (domain, N, m)))
         else:
             x, res = solve(prob, prob.start(), max_nfev=max_nfev)
         log("%s degree %d N %d residual %.2e (%.1fs)" % (domain, n, N, res, time.time() - t0))
