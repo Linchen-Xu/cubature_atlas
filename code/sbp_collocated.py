@@ -1399,6 +1399,7 @@ def _solve_big_start_2d(domain, degree, fixed_orbits):
 
 # triangle: --lattice-start gives the spacing in units of pi / (degree + 2); 0.9 and 0.8 times it follow if it fails
 LATTICE_SPACING_RATIOS = (1.0, 0.9, 0.8)
+LATTICE_ONLY = False
 
 
 def _lattice_problem(degree, fixed_orbits, spacing):
@@ -1470,6 +1471,11 @@ def _solve_lattice_start(domain, degree, fixed_orbits):
             continue
         nodes, weights = prob.expand_rule(theta)
         if float(np.min(weights)) <= 0.0:
+            continue
+        if LATTICE_ONLY:
+            ok, mono = _validate_candidate(domain, degree, nodes, weights, prob.total_nodes)
+            if ok:
+                return {"nodes": nodes, "weights": weights, "residual": mono, "free_kinds": prob.free_kinds}
             continue
         cand = _eliminate_orbits(domain, degree, fixed_orbits, prob, theta, max_candidates=40)
         if cand["residual"] < RES_ACCEPT:
@@ -1621,6 +1627,8 @@ def _format_search_cmd(domain, degree, facet, seed, starts, max_extra):
         cmd += " --fast-eliminate"
     if LATTICE_START > 0.0:
         cmd += " --lattice-start %g" % LATTICE_START
+        if LATTICE_ONLY:
+            cmd += " --lattice-only"
     if BIG_START_2D_FACTOR != 1.6:
         cmd += " --big-factor %g" % BIG_START_2D_FACTOR
     return cmd + " --out results"
@@ -1775,6 +1783,7 @@ def parse_args(argv=None):
     parser.add_argument("--big-factor", type=float, default=1.6, help="--big-start-2d: number of start unknowns as a multiple of the free moment equations (default 1.6; smaller starts remove fewer orbits)")
     parser.add_argument("--fast-eliminate", action="store_true", help="remove several interior orbits per step first (large starts at high degree), then one by one")
     parser.add_argument("--big-start-2d", action="store_true", help="square, triangle: one large targeted interior start (about 1.6 times the number of free unknowns), then remove orbits one by one (implies --targeted)")
+    parser.add_argument("--lattice-only", action="store_true", help="triangle --lattice-start: keep the lattice solution without removing orbits")
     parser.add_argument("--big-start", action="store_true", help="cube, tetra: large targeted interior start, then remove orbits one by one (implies --targeted)")
     parser.add_argument("--lattice-start", type=float, default=0.0, metavar="X", help="cube: start from a BCC lattice in angle coordinates with about X times the tensor-product node count (implies --big-start and --fast-eliminate), then remove orbits one by one. triangle: regular hexagonal lattice in angle coordinates with spacing X (try 1) times pi/(n+2), then remove orbits (implies --fast-eliminate)")
     parser.add_argument("--out", required=True, help="output directory for generated rule JSON")
@@ -1795,6 +1804,8 @@ def main(argv=None):
     LATTICE_START = args.lattice_start
     FAST_ELIMINATE = FAST_ELIMINATE or args.lattice_start > 0.0
     BIG_START_2D = args.big_start_2d
+    global LATTICE_ONLY
+    LATTICE_ONLY = args.lattice_only
     if BIG_START or BIG_START_2D or LATTICE_START > 0.0:
         TARGETED_START = True
     facet = args.facet
