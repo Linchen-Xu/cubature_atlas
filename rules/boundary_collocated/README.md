@@ -49,6 +49,12 @@ python code/sbp_collocated.py triangle --degree 5 --facet sbp-lgl --seed 0 --sta
 python code/sbp_collocated.py tetra --degree 4 --facet sbp-lgl --seed 0 --starts 24 --out results
 ```
 
+Cube with a lattice start (BCC lattice in angle coordinates, `--lattice-start FRAC` times the tensor-product node count, then interior orbits removed one by one; the faces carry the stored square rule of the same degree):
+
+```bash
+python code/sbp_collocated.py cube --degree 25 --facet face --seed 0 --starts 24 --targeted --lattice-start 1 --out results
+```
+
 ### File Layout and Verification
 
 Place each rule in its domain subdirectory as:

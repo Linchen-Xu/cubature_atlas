@@ -13,6 +13,7 @@ Usage:
     python code/sbp_collocated.py tetra --degree 3 --facet sbp-lgl --out results
 """
 import argparse
+import glob
 import itertools
 import json
 import math
@@ -979,6 +980,8 @@ def _vp_solve(prob, theta0, max_iter=300):
 TARGETED_START = False
 ELIMINATE = False
 BIG_START = False
+# cube: fraction of the tensor-product node count of the theta-space BCC lattice start (0 = off, --lattice-start)
+LATTICE_START = 0.0
 BIG_START_2D = False
 FAST_ELIMINATE = False
 BIG_START_2D_FACTOR = 1.6
@@ -1270,6 +1273,55 @@ BIG_START_SHAPES_TETRA = [(1, 1, 2, 2), (1, 1, 3, 3), (2, 2, 3, 4), (2, 2, 4, 6)
 BIG_START_FALLBACK_TETRA = [(4, 4, 8, 12), (5, 5, 10, 14)]
 
 
+def _lattice_start_cube(degree, fixed_orbits, frac):
+    """Cube start from a BCC lattice in angle coordinates theta = arccos(x).
+
+    The lattice points (i + 1/2) pi/m and i pi/m (all three coordinates of the same kind) lie in the open cube; m is the
+    smallest integer for which the interior has at least frac * ((degree + 3) / 2)^3 - (boundary nodes) nodes. Every
+    point is mapped to its orbit under the full octahedral group; the weights are NNLS weights.
+    """
+    tol = 1e-7
+    m_t = (degree + 3) // 2
+    n_bnd = sum(mu for _, mu in fixed_orbits)
+    target = int(frac * m_t ** 3) - n_bnd
+    mult = {"center": 1, "axis": 6, "diag3": 8, "diag2": 12, "plane0": 24, "plane2": 24, "gen": 48}
+
+    def classify(x):
+        a, b, c = x
+        if a < tol:
+            return "center", []
+        if b < tol:
+            return "axis", [a]
+        if c < tol:
+            return ("diag2", [a]) if abs(a - b) < tol else ("plane0", [a, b])
+        if abs(a - b) < tol and abs(b - c) < tol:
+            return "diag3", [a]
+        if abs(a - b) < tol:
+            return "plane2", [a, c]
+        if abs(b - c) < tol:
+            return "plane2", [b, a]
+        return "gen", [a, b, c]
+
+    for m in range(2, 200):
+        a_set = (np.arange(m) + 0.5) * math.pi / m
+        b_set = np.arange(1, m) * math.pi / m
+        reps = {}
+        for ts in (a_set, b_set):
+            x = np.abs(np.cos(ts))
+            for i, j, k in itertools.product(range(len(ts)), repeat=3):
+                v = np.sort(np.array([x[i], x[j], x[k]]))[::-1]
+                reps[tuple(np.round(v, 9))] = v
+        orbits = [classify(v) for v in reps.values()]
+        if sum(mult[k] for k, _ in orbits) >= target:
+            break
+    prob = CollocatedProblem("cube", degree, fixed_orbits, ["center"] + [k for k, _ in orbits if k != "center"])
+    theta = np.zeros(prob.n_params)
+    for sl, (kind, par) in zip(prob.coord_slices[1:], [o for o in orbits if o[0] != "center"]):
+        theta[sl] = [_logit(v) for v in par]
+    theta[:prob.n_orbits] = 1.0
+    return prob, prob.nnls_init_weights(theta)
+
+
 def _solve_big_start(domain, degree, fixed_orbits):
     """Cube: solve with a large interior (many orbits of every kind), then remove orbits one by one.
 
@@ -1277,6 +1329,12 @@ def _solve_big_start(domain, degree, fixed_orbits):
     verified rule after the warm-start elimination is returned.
     """
     best = None
+    if domain == "cube" and LATTICE_START > 0.0:
+        prob, theta0 = _lattice_start_cube(degree, fixed_orbits, LATTICE_START)
+        theta, inv_res = _lm_solve(prob, theta0, max_iter=600)
+        if inv_res > 1e-12 or float(np.min(prob.expand_rule(theta)[1])) <= 0.0:
+            return None
+        return _eliminate_orbits(domain, degree, fixed_orbits, prob, theta, max_candidates=300)
     if domain == "tetra":
         shapes = [(("sym4", "sym6", "sym12", "gen24"), t) for t in BIG_START_SHAPES_TETRA + BIG_START_FALLBACK_TETRA]
         n_regular = len(shapes)
@@ -1479,6 +1537,8 @@ def _format_search_cmd(domain, degree, facet, seed, starts, max_extra):
         cmd += " --big-start-2d"
     if FAST_ELIMINATE:
         cmd += " --fast-eliminate"
+    if LATTICE_START > 0.0:
+        cmd += " --lattice-start %g" % LATTICE_START
     if BIG_START_2D_FACTOR != 1.6:
         cmd += " --big-factor %g" % BIG_START_2D_FACTOR
     return cmd + " --out results"
@@ -1530,7 +1590,16 @@ def generate_rule(domain, degree, facet="lgl", tensor=False, seed=0, starts=24, 
             method = "%dx%dx%d tensor-product Gauss-Lobatto rule on [-1, 1]^3" % (m, m, m)
             cmd = "python %s cube --degree %d --tensor --out results" % (SCRIPT_REL, degree)
             return build_rule_record(domain, degree, pts, wts, method, None, cmd)
-        if facet in ("face", "recursive"):
+        if facet in ("face", "recursive") and LATTICE_START > 0.0:
+            # lattice start: the faces carry the stored square rule of the same degree and family
+            sq = sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "rules",
+                                               FAMILY_ID, "square", "CA-C2-%02d-*-PI-%s.json" % (degree, FAMILY_TAG))))
+            if not sq:
+                raise RuntimeError("--lattice-start needs the stored square rule of degree %d" % degree)
+            with open(sq[0], encoding="utf8") as fh:
+                face_nodes = np.array(json.load(fh)["nodes"], dtype=float)[:, :2]
+            fixed = build_cube_boundary_orbits(degree, "lgl", face_nodes=face_nodes)
+        elif facet in ("face", "recursive"):
             try:
                 face_rec = generate_rule("square", degree, facet="lgl", tensor=False, seed=seed, starts=starts, max_extra=max_extra)
             except RuntimeError:
@@ -1625,6 +1694,7 @@ def parse_args(argv=None):
     parser.add_argument("--fast-eliminate", action="store_true", help="remove several interior orbits per step first (large starts at high degree), then one by one")
     parser.add_argument("--big-start-2d", action="store_true", help="square, triangle: one large targeted interior start (about 1.6 times the number of free unknowns), then remove orbits one by one (implies --targeted)")
     parser.add_argument("--big-start", action="store_true", help="cube, tetra: large targeted interior start, then remove orbits one by one (implies --targeted)")
+    parser.add_argument("--lattice-start", type=float, default=0.0, metavar="FRAC", help="cube: start from a BCC lattice in angle coordinates with about FRAC times the tensor-product node count (implies --big-start and --fast-eliminate), then remove orbits one by one")
     parser.add_argument("--out", required=True, help="output directory for generated rule JSON")
     return parser.parse_args(argv)
 
@@ -1636,10 +1706,12 @@ def main(argv=None):
     global ELIMINATE
     TARGETED_START = args.targeted
     ELIMINATE = args.eliminate
-    global BIG_START, BIG_START_2D, FAST_ELIMINATE, BIG_START_2D_FACTOR
+    global BIG_START, BIG_START_2D, FAST_ELIMINATE, BIG_START_2D_FACTOR, LATTICE_START
     BIG_START_2D_FACTOR = args.big_factor
     FAST_ELIMINATE = args.fast_eliminate
-    BIG_START = args.big_start
+    BIG_START = args.big_start or args.lattice_start > 0.0
+    LATTICE_START = args.lattice_start
+    FAST_ELIMINATE = FAST_ELIMINATE or args.lattice_start > 0.0
     BIG_START_2D = args.big_start_2d
     if BIG_START or BIG_START_2D:
         TARGETED_START = True
