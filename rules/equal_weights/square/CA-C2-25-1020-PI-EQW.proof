@@ -1,0 +1,33 @@
+{
+ "id": "CA-C2-25-1020-PI-EQW",
+ "file": "rules/equal_weights/square/CA-C2-25-1020-PI-EQW.json",
+ "domain": "square",
+ "degree": 25,
+ "points": 1020,
+ "quality": "PI",
+ "status": "numerical",
+ "sha": "2a047cb35b8c1fdb",
+ "stored": {
+  "res_bound": 1.0264646901957992e-14,
+  "res_ok": true,
+  "margin_exact": 0.0049604903973212,
+  "minw_exact": 0.00392156862745098,
+  "quality_exact": "PI"
+ },
+ "exist": {
+  "proved": true,
+  "r": 1.0324348424188104e-15,
+  "kratio": 0.6666666673073685,
+  "mode": "sym2",
+  "equations": 169,
+  "unknowns": 1530,
+  "dist": 4.240761783160061e-15,
+  "pos": true,
+  "neg": false,
+  "weights_proved": "P",
+  "quality_proved": "PI"
+ },
+ "seconds": 47.24,
+ "ok_stored": true,
+ "ok_exist": true
+}
