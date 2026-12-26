@@ -219,6 +219,95 @@ class TetraProblem:
         return r, J
 
 
+class TetraBlocks(TetraProblem):
+    """Same problem; the Jacobian is built in blocks of nodes so that J J^T and J^T y never need a full dense J."""
+
+    BLOCK = 400
+
+    def blocks(self, s):
+        S = s.reshape(-1, 4)
+        for a in range(0, len(S), self.BLOCK):
+            yield a, min(a + self.BLOCK, len(S))
+
+    def resid_only(self, s):
+        r = np.zeros(len(self.keys))
+        S = s.reshape(-1, 4)
+        for a, b in self.blocks(s):
+            sq = S[a:b] ** 2
+            X = (sq / sq.sum(axis=1, keepdims=True))[:, 1:]
+            r += tetra_basis(X, self.n, self.keys).sum(axis=1)
+        return r / self.N
+
+    def jac_blocks(self, s):
+        """Residual and list of (a, b, J_block) with J_block of shape (K, 4 (b - a))."""
+        S = s.reshape(-1, 4)
+        N = self.N
+        r = np.zeros(len(self.keys))
+        out = []
+        for a, b in self.blocks(s):
+            Sb = S[a:b]
+            sq = Sb * Sb
+            tot = sq.sum(axis=1, keepdims=True)
+            X = (sq / tot)[:, 1:]
+            r += tetra_basis(X, self.n, self.keys).sum(axis=1)
+            dphi = []
+            for d in range(3):
+                Xc = X.astype(complex)
+                Xc[:, d] += 1j * H
+                dphi.append(tetra_basis(Xc, self.n, self.keys).imag / H)
+            J = np.zeros((len(self.keys), 4 * (b - a)))
+            for c in range(4):
+                for d in range(3):
+                    aa = d + 1
+                    db = -sq[:, aa] * 2 * Sb[:, c] / tot[:, 0] ** 2
+                    if aa == c:
+                        db = db + 2 * Sb[:, aa] / tot[:, 0]
+                    J[:, c::4] += dphi[d] * db[None, :] / N
+            out.append((a, b, J))
+        return r / N, out
+
+
+def solve_dual(prob, x0, max_it=150, log=None):
+    """Levenberg-Marquardt for strongly underdetermined systems: dx = -J^T (J J^T + lam I)^-1 r."""
+    from scipy.linalg import cho_factor, cho_solve
+    x = x0.copy()
+    lam = None
+    res_best = None
+    for it in range(max_it):
+        r, blocks = prob.jac_blocks(x)
+        res = float(np.abs(r).max())
+        if log:
+            log("  it %d residual %.3e lam %s" % (it, res, lam))
+        if res < 1e-15:
+            return x, res
+        K = len(r)
+        JJ = np.zeros((K, K))
+        for a, b, J in blocks:
+            JJ += J @ J.T
+        if lam is None:
+            lam = 1e-3 * np.trace(JJ) / K
+        f0 = float(r @ r)
+        for _ in range(12):
+            try:
+                y = cho_solve(cho_factor(JJ + lam * np.eye(K)), r)
+            except Exception:
+                lam *= 10
+                continue
+            xn = x.copy()
+            for a, b, J in blocks:
+                xn[4 * a:4 * b] -= J.T @ y
+            rn = prob.resid_only(xn)
+            if float(rn @ rn) < f0:
+                x = xn
+                lam = max(lam / 10, 1e-30)
+                break
+            lam *= 4
+        else:
+            break
+    r = prob.resid_only(x)
+    return x, float(np.abs(r).max())
+
+
 # ------------------------------------------------------------------ solve
 
 def solve(prob, x0, max_nfev=60, log=None):
@@ -243,8 +332,13 @@ def dof_bound(domain, n):
     return max(1, int(math.ceil((math.comb(n + 3, 3) - 1) / 3)))
 
 
+DUAL = False
+
+
 def make(domain, n, N):
-    return CubeProblem(n, N) if domain == "cube" else TetraProblem(n, N)
+    if domain == "cube":
+        return CubeProblem(n, N)
+    return TetraBlocks(n, N) if DUAL else TetraProblem(n, N)
 
 
 def find_min(domain, n, n_start=None, n_max=None, log=print, max_nfev=60):
@@ -258,7 +352,10 @@ def find_min(domain, n, n_start=None, n_max=None, log=print, max_nfev=60):
         if domain == "cube" and not prob.ex:
             return prob, np.zeros(0), 0.0 if N == 1 else 1.0
         t0 = time.time()
-        x, res = solve(prob, prob.start(), max_nfev=max_nfev)
+        if isinstance(prob, TetraBlocks):
+            x, res = solve_dual(prob, prob.start(), max_nfev)
+        else:
+            x, res = solve(prob, prob.start(), max_nfev=max_nfev)
         log("%s degree %d N %d residual %.2e (%.1fs)" % (domain, n, N, res, time.time() - t0))
         return prob, x, res
 
@@ -307,8 +404,11 @@ def main():
     ap.add_argument("--start", type=int, default=None)
     ap.add_argument("--max-points", type=int, default=None)
     ap.add_argument("--max-nfev", type=int, default=60)
+    ap.add_argument("--dual", action="store_true", help="tetra: block-wise J J^T Levenberg-Marquardt (low memory, large N)")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
+    global DUAL
+    DUAL = a.dual
     prob, x = find_min(a.domain, a.degree, a.start, a.max_points, max_nfev=a.max_nfev)
     if prob is None:
         print("no rule found")
