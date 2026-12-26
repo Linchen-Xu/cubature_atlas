@@ -65,7 +65,7 @@ def jacobi_hom(i_alpha, u, v, nmax):
     return out
 
 
-def tetra_raw(X, n):
+def tetra_raw(X, n, only=None):
     """Unnormalised Dubiner functions (i, j, k), i+j+k <= n, at points X (complex allowed)."""
     x, y, z = X[:, 0], X[:, 1], X[:, 2]
     v1 = 1 - y - z
@@ -78,11 +78,14 @@ def tetra_raw(X, n):
     for i in range(n + 1):
         r2 = jacobi_hom(2 * i + 1, u2, v2, n - i)
         for j in range(n - i + 1):
+            if only is not None and (i, j) not in only:
+                continue
             base = q[i] * r2[j]
             # P_k^{(2i+2j+2,0)}(w) times nothing homogeneous: plain Jacobi in w
             pk = jacobi_hom(2 * i + 2 * j + 2, w, np.ones_like(w), n - i - j)
             for k in range(n - i - j + 1):
-                res[(i, j, k)] = base * pk[k]
+                if only is None or (i, j, k) in only[(i, j)]:
+                    res[(i, j, k)] = base * pk[k]
     return res
 
 
@@ -121,7 +124,10 @@ def tetra_keys(n):
 
 
 def tetra_basis(X, n, keys):
-    raw = tetra_raw(X, n)
+    only = {}
+    for k in keys:
+        only.setdefault(k[:2], set()).add(k)
+    raw = tetra_raw(X, n, only)
     nm = tetra_norms(n)
     return np.array([raw[k] / nm[k] for k in keys])
 
