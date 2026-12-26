@@ -1397,8 +1397,90 @@ def _solve_big_start_2d(domain, degree, fixed_orbits):
     return best
 
 
+# triangle: --lattice-start gives the spacing in units of pi / (degree + 2); 0.9 and 0.8 times it follow if it fails
+LATTICE_SPACING_RATIOS = (1.0, 0.9, 0.8)
+
+
+def _lattice_problem(degree, fixed_orbits, spacing):
+    """Triangle: regular hexagonal lattice in angle coordinates as start (full D3 symmetry).
+
+    With s_i = sqrt(lambda_i) the triangle is the positive octant of the unit sphere. The lattice
+    lives in the tangent plane at the centroid (exponential map), one lattice vector is parallel to
+    an edge direction, so the lattice is invariant under the full symmetry group. Lattice points
+    closer than 0.35 spacings to the boundary are dropped, the others give the interior orbits.
+    """
+    step = spacing * math.pi / (degree + 2)
+    c = np.ones(3) / math.sqrt(3.0)
+    u1 = np.array([1.0, -1.0, 0.0]) / math.sqrt(2.0)
+    u2 = np.array([1.0, 1.0, -2.0]) / math.sqrt(6.0)
+    reps, seen = [], set()
+    radius = int(2.0 / step) + 2
+    for i in range(-radius, radius + 1):
+        for j in range(-radius, radius + 1):
+            v = (i + 0.5 * j) * step * u1 + j * step * math.sqrt(3.0) / 2.0 * u2
+            nv = float(np.linalg.norm(v))
+            p = c if nv < 1e-12 else math.cos(nv) * c + math.sin(nv) * v / nv
+            if p.min() < 0.35 * step:
+                continue
+            b = np.sort(p * p)[::-1]
+            key = tuple(np.round(b, 8))
+            if key not in seen:
+                seen.add(key)
+                reps.append(b)
+    fixed_pts = np.vstack([_embed_points(False, _expand_simplex_orbit(rep)) for rep, _ in fixed_orbits])
+    kinds, coords = [], []
+    for b in reps:
+        img = _embed_points(False, _expand_simplex_orbit(b))
+        if float(np.min(np.linalg.norm(img[:, None] - fixed_pts[None], axis=2))) <= 0.4 * math.pi / (degree + 2):
+            continue
+        if abs(b[0] - b[1]) < 1e-9 and abs(b[1] - b[2]) < 1e-9:
+            kinds.append("center")
+        elif abs(b[0] - b[1]) < 1e-9:
+            kinds.append("sym3")
+            coords.append([math.log((1.0 - 2.0 * b[0]) / b[0])])
+        elif abs(b[1] - b[2]) < 1e-9:
+            kinds.append("sym3")
+            coords.append([math.log((1.0 - 2.0 * b[1]) / b[1])])
+        else:
+            kinds.append("gen6")
+            coords.append([math.log(b[1] / b[0]), math.log(b[2] / b[0])])
+    prob = CollocatedProblem("triangle", degree, fixed_orbits, kinds)
+    theta = np.zeros(prob.n_params)
+    theta[:prob.n_orbits] = 1.0
+    j = 0
+    for i, kind in enumerate(kinds):
+        if kind != "center":
+            theta[prob.coord_slices[i]] = coords[j]
+            j += 1
+    return prob, prob.nnls_init_weights(theta)
+
+
+def _solve_lattice_start(domain, degree, fixed_orbits):
+    """Triangle: lattice start (denser lattices if it fails), then orbit removal."""
+    if domain != "triangle":
+        raise ValueError("--lattice-start is implemented for the triangle only")
+    for ratio in LATTICE_SPACING_RATIOS:
+        spacing = ratio * LATTICE_START
+        prob, theta0 = _lattice_problem(degree, fixed_orbits, spacing)
+        theta, res = _lm_solve(prob, theta0)
+        if res > 1e-12:
+            theta, _ = _vp_solve(prob, theta)
+            theta, res = _lm_solve(prob, theta)
+        if res > 1e-12:
+            continue
+        nodes, weights = prob.expand_rule(theta)
+        if float(np.min(weights)) <= 0.0:
+            continue
+        cand = _eliminate_orbits(domain, degree, fixed_orbits, prob, theta, max_candidates=40)
+        if cand["residual"] < RES_ACCEPT:
+            return cand
+    return None
+
+
 def solve_collocated(domain, degree, fixed_orbits, seed=0, starts=24, max_extra=16, max_structures=400):
     """Search minimal interior orbit structures with fixed boundary orbits for a verified PI rule."""
+    if LATTICE_START > 0.0 and domain == "triangle":
+        return _solve_lattice_start(domain, degree, fixed_orbits)
     if BIG_START_2D and domain in ("square", "triangle"):
         return _solve_big_start_2d(domain, degree, fixed_orbits)
     if BIG_START and domain in ("cube", "tetra"):
@@ -1694,7 +1776,7 @@ def parse_args(argv=None):
     parser.add_argument("--fast-eliminate", action="store_true", help="remove several interior orbits per step first (large starts at high degree), then one by one")
     parser.add_argument("--big-start-2d", action="store_true", help="square, triangle: one large targeted interior start (about 1.6 times the number of free unknowns), then remove orbits one by one (implies --targeted)")
     parser.add_argument("--big-start", action="store_true", help="cube, tetra: large targeted interior start, then remove orbits one by one (implies --targeted)")
-    parser.add_argument("--lattice-start", type=float, default=0.0, metavar="FRAC", help="cube: start from a BCC lattice in angle coordinates with about FRAC times the tensor-product node count (implies --big-start and --fast-eliminate), then remove orbits one by one")
+    parser.add_argument("--lattice-start", type=float, default=0.0, metavar="X", help="cube: start from a BCC lattice in angle coordinates with about X times the tensor-product node count (implies --big-start and --fast-eliminate), then remove orbits one by one. triangle: regular hexagonal lattice in angle coordinates with spacing X (try 1) times pi/(n+2), then remove orbits (implies --fast-eliminate)")
     parser.add_argument("--out", required=True, help="output directory for generated rule JSON")
     return parser.parse_args(argv)
 
@@ -1709,11 +1791,11 @@ def main(argv=None):
     global BIG_START, BIG_START_2D, FAST_ELIMINATE, BIG_START_2D_FACTOR, LATTICE_START
     BIG_START_2D_FACTOR = args.big_factor
     FAST_ELIMINATE = args.fast_eliminate
-    BIG_START = args.big_start or args.lattice_start > 0.0
+    BIG_START = args.big_start or (args.lattice_start > 0.0 and args.domain == "cube")
     LATTICE_START = args.lattice_start
     FAST_ELIMINATE = FAST_ELIMINATE or args.lattice_start > 0.0
     BIG_START_2D = args.big_start_2d
-    if BIG_START or BIG_START_2D:
+    if BIG_START or BIG_START_2D or LATTICE_START > 0.0:
         TARGETED_START = True
     facet = args.facet
     if args.family == "recursive":
