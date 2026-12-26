@@ -287,7 +287,7 @@ def solve_dual(prob, x0, max_it=150, log=None):
         if lam is None:
             lam = 1e-3 * np.trace(JJ) / K
         f0 = float(r @ r)
-        for _ in range(12):
+        for _ in range(20):
             try:
                 y = cho_solve(cho_factor(JJ + lam * np.eye(K)), r)
             except Exception:
@@ -299,7 +299,7 @@ def solve_dual(prob, x0, max_it=150, log=None):
             rn = prob.resid_only(xn)
             if float(rn @ rn) < f0:
                 x = xn
-                lam = max(lam / 10, 1e-30)
+                lam = max(lam / 10, 1e-7 * np.trace(JJ) / K)
                 break
             lam *= 4
         else:
