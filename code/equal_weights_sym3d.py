@@ -38,6 +38,28 @@ GROUPS = {
     "D2": [(0, 1, 2, 3), (1, 0, 3, 2), (2, 3, 0, 1), (3, 2, 1, 0)],
     "C2": [(0, 1, 2, 3), (1, 0, 3, 2)],
 }
+
+
+def _closure(gens):
+    ident = tuple(range(4))
+    grp = {ident}
+    frontier = [ident]
+    while frontier:
+        nxt = []
+        for a in frontier:
+            for g in gens:
+                c = tuple(a[g[i]] for i in range(4))
+                if c not in grp:
+                    grp.add(c)
+                    nxt.append(c)
+        frontier = nxt
+    return sorted(grp)
+
+
+GROUPS["C3v"] = _closure([(1, 2, 0, 3), (1, 0, 2, 3)])
+GROUPS["D2d"] = _closure([(1, 0, 3, 2), (2, 3, 0, 1), (1, 0, 2, 3)])
+GROUPS["A4"] = _closure([(1, 2, 0, 3), (1, 0, 3, 2)])
+GROUPS["C3"] = _closure([(1, 2, 0, 3)])
 GROUP = "S4"
 
 
