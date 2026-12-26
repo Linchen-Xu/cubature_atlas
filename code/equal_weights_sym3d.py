@@ -103,7 +103,8 @@ class TetraSym:
         u.sort(axis=1)
         pts = np.stack([u[:, 0], u[:, 1] - u[:, 0], u[:, 2] - u[:, 1]], axis=1)
         mat = cls._psi_static(pts, n, allkeys)  # (K, ns)
-        mat = mat / np.linalg.norm(mat, axis=1, keepdims=True).clip(1e-300)
+        nrm = np.linalg.norm(mat, axis=1, keepdims=True)
+        mat = np.where(nrm > 1e-9, mat / np.maximum(nrm, 1e-300), 0.0)
         _, _, piv = qr(mat.T, mode="economic", pivoting=True)
         keys = [allkeys[i] for i in sorted(piv[:dim])]
         cls._cache[n] = keys
