@@ -9,9 +9,9 @@
  "symmetry": "central",
  "origin": "found",
  "author": "Claude (AI-assisted)",
- "status": "proven",
+ "status": "numerical",
  "method": "Levenberg-Marquardt on the orthonormal moment equations, equal weights, deterministic Halton start, N raised until convergence",
- "reproduce": {"script": "code/equal_weights_search3d.py", "seed": 0, "command": "python code/equal_weights_search3d.py cube --degree 13 --out rules/equal_weights/cube"},
+ "reproduce": {"script": "code/equal_weights_sym3d.py", "seed": 0, "command": "python code/equal_weights_sym3d.py cube --degree 13 --out rules/equal_weights/cube"},
  "nodes": [
   [-0.18439919172060695, -0.5744173168850483, -0.4058821016669493, 0.019656019656019656],
   [-0.5964305213894467, 0.3540154607651897, -0.2593320006401397, 0.019656019656019656],
