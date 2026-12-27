@@ -1,0 +1,267 @@
+"""Search for cubature rules on the sphere S^2 (surface of the unit ball) with octahedral symmetry Oh (48 maps).
+
+The rule is a union of orbits: a1 (6 points (1,0,0)), a2 (12 points (1,1,0)/sqrt 2), a3 (8 points (1,1,1)/sqrt 3),
+b (24 points (s,s,c)), c (24 points (cos t, sin t, 0)) and d (48 points, two angles); every orbit has one weight.
+Because the inversion is among the maps, odd degrees follow from the even ones, and the Oh-invariant even polynomials
+on the sphere are spanned by I2^a I3^b with I2 = x^2 y^2 + y^2 z^2 + z^2 x^2, I3 = x^2 y^2 z^2 (4a + 6b <= n).  The
+equations are sum_i w_i I2(x_i)^a I3(x_i)^b = integral over the sphere; their number equals the dimension of the
+invariant space.  The start is deterministic: orbit angles from the golden-ratio sequence, equal weights.
+
+    python code/sphere_orbit_search.py --degree 25 --orbits a1,a2,a3,b,c,b,c,b,c,b,c --out DIR
+"""
+import argparse
+import itertools
+import json
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+from scipy.optimize import least_squares
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+
+GROUP = []
+for _p in itertools.permutations(range(3)):
+    for _s in itertools.product([1, -1], repeat=3):
+        _g = np.zeros((3, 3))
+        for _i in range(3):
+            _g[_i, _p[_i]] = _s[_i]
+        GROUP.append(_g)
+
+PHI = (math.sqrt(5) - 1) / 2
+
+
+def invariant_exponents(n):
+    return [(a, b) for b in range(n // 6 + 1) for a in range((n - 6 * b) // 4 + 1)]
+
+
+def sphere_monomial(p, q, r):
+    """Integral of x^(2p) y^(2q) z^(2r) over the unit sphere."""
+    return 2.0 * math.exp(math.lgamma(p + .5) + math.lgamma(q + .5) + math.lgamma(r + .5) - math.lgamma(p + q + r + 1.5))
+
+
+def invariant_moments(n):
+    """Exact integrals of I2^a I3^b: expand into monomials with positive integer coefficients."""
+    out = {}
+    for a, b in invariant_exponents(n):
+        poly = {(0, 0, 0): 1}
+        for _ in range(a):
+            new = {}
+            for (i, j, k), c in poly.items():
+                for e in ((2, 2, 0), (0, 2, 2), (2, 0, 2)):
+                    key = (i + e[0], j + e[1], k + e[2])
+                    new[key] = new.get(key, 0) + c
+            poly = new
+        for _ in range(b):
+            poly = {(i + 2, j + 2, k + 2): c for (i, j, k), c in poly.items()}
+        out[(a, b)] = sum(c * sphere_monomial(i // 2, j // 2, k // 2) for (i, j, k), c in poly.items())
+    return out
+
+
+def base_point(kind, t):
+    if kind == "a1":
+        return np.array([1.0, 0, 0])
+    if kind == "a2":
+        return np.array([1.0, 1.0, 0]) / math.sqrt(2)
+    if kind == "a3":
+        return np.ones(3) / math.sqrt(3)
+    if kind == "b":
+        return np.array([math.sin(t[0]) / math.sqrt(2), math.sin(t[0]) / math.sqrt(2), math.cos(t[0])])
+    if kind == "c":
+        return np.array([math.cos(t[0]), math.sin(t[0]), 0.0])
+    z = math.sin(t[0])
+    r = math.cos(t[0])
+    return np.array([r * math.cos(t[1]), r * math.sin(t[1]), z])
+
+
+def orbit_points(p):
+    seen = {}
+    for g in GROUP:
+        q = g @ p
+        seen[tuple(np.round(q, 12))] = q
+    return np.array(list(seen.values()))
+
+
+def npar(kind):
+    return {"b": 1, "c": 1, "d": 2}.get(kind, 0)
+
+
+class Problem:
+    def __init__(self, degree, kinds):
+        self.n = degree
+        self.kinds = kinds
+        self.ex = invariant_exponents(degree)
+        mom = invariant_moments(degree)
+        self.target = np.array([mom[e] for e in self.ex])
+        self.unknowns = len(kinds) + sum(npar(k) for k in kinds)
+
+    def unpack(self, v):
+        k = len(self.kinds)
+        w = v[:k]
+        t, pos = [], k
+        for kind in self.kinds:
+            m = npar(kind)
+            t.append(v[pos:pos + m])
+            pos += m
+        return w, t
+
+    def nodes(self, v):
+        w, t = self.unpack(v)
+        X, W = [], []
+        for kind, wi, ti in zip(self.kinds, w, t):
+            pts = orbit_points(base_point(kind, ti))
+            X.append(pts)
+            W.append(np.full(len(pts), wi))
+        return np.vstack(X), np.concatenate(W)
+
+    def residual(self, v):
+        w, t = self.unpack(v)
+        out = np.zeros(len(self.ex))
+        for kind, wi, ti in zip(self.kinds, w, t):
+            pts = orbit_points(base_point(kind, ti))
+            x2, y2, z2 = pts[:, 0] ** 2, pts[:, 1] ** 2, pts[:, 2] ** 2
+            i2, i3 = x2 * y2 + y2 * z2 + z2 * x2, x2 * y2 * z2
+            for r, (a, b) in enumerate(self.ex):
+                out[r] += wi * float(np.sum(i2 ** a * i3 ** b))
+        return (out - self.target) / self.target
+
+    def start(self):
+        k = len(self.kinds)
+        ncount = sum(len(orbit_points(base_point(kd, np.array([.3, .2])))) for kd in self.kinds)
+        w0 = np.full(k, 4 * math.pi / ncount)
+        pars = []
+        for i, kind in enumerate(self.kinds):
+            u = ((i + 1) * PHI) % 1.0
+            u2 = ((i + 1) * PHI * PHI + .5) % 1.0
+            if kind == "b":
+                pars.append([.05 + (math.acos(1 / math.sqrt(3)) * 2 - .1) * u])
+            elif kind == "c":
+                pars.append([.05 + (math.pi / 4 - .1) * u])
+            elif kind == "d":
+                pars.append([.05 + (math.pi / 2 - .1) * u * .6, .05 + (math.pi / 4 - .1) * u2])
+        return np.concatenate([w0] + [np.array(p) for p in pars])
+
+    def solve(self, v0=None, max_nfev=400):
+        v0 = self.start() if v0 is None else v0
+        sol = least_squares(self.residual, v0, method="lm" if len(self.ex) >= len(v0) else "trf", xtol=1e-15, ftol=1e-15, gtol=1e-15, max_nfev=max_nfev * len(v0))
+        return sol
+
+
+def orbits_of_rule(X, W, tol=1e-9):
+    """Split a fully symmetric rule into orbits: (kind, parameters, weight) with the parametrisation of base_point."""
+    groups = {}
+    for x, w in zip(X, W):
+        key = tuple(np.round(sorted(np.abs(x), reverse=True), 8))
+        groups.setdefault(key, []).append((x, w))
+    out = []
+    for key, items in groups.items():
+        a, b, c = key
+        w = float(np.mean([w for _, w in items]))
+        if b < tol:
+            out.append(("a1", [], w))
+        elif c < tol and abs(a - b) < 1e-7:
+            out.append(("a2", [], w))
+        elif abs(a - c) < 1e-7:
+            out.append(("a3", [], w))
+        elif c < tol:
+            out.append(("c", [math.atan2(b, a)], w))
+        elif abs(a - b) < 1e-7:
+            out.append(("b", [math.acos(c)], w))
+        elif abs(b - c) < 1e-7:
+            out.append(("b", [math.acos(a)], w))
+        else:
+            out.append(("d", [math.asin(c), math.atan2(b, a)], w))
+    return out
+
+
+def vector_of(orbs):
+    return np.concatenate([[o[2] for o in orbs]] + [np.array(o[1], float) for o in orbs])
+
+
+def eliminate(degree, X, W, target_nodes=0, log=print):
+    """Node elimination on orbits: drop an orbit (the one with the smallest total weight first, then the next ones),
+    re-solve the moment equations by Levenberg-Marquardt from the remaining orbits; accept the first drop that gives a
+    positive rule and go on until no orbit can be dropped."""
+    orbs = orbits_of_rule(X, W)
+    best = None
+    while True:
+        kinds = [o[0] for o in orbs]
+        pb = Problem(degree, kinds)
+        w0 = np.array([o[2] for o in orbs])
+        cnt = [len(orbit_points(base_point(k, np.array(o[1] + [0.0, 0.0])))) for k, o in zip(kinds, orbs)]
+        if best is None:
+            sol = pb.solve(vector_of(orbs))
+            Xn, Wn = pb.nodes(sol.x)
+            best = (Xn, Wn, kinds, sol.x)
+            log("start: %d nodes, residual %.1e" % (len(Wn), np.abs(pb.residual(sol.x)).max()))
+        progressed = False
+        for drop in np.argsort(w0 * np.array(cnt)):
+            rest = [o for i, o in enumerate(orbs) if i != drop]
+            kd = [o[0] for o in rest]
+            pr = Problem(degree, kd)
+            if pr.unknowns < len(pr.ex):
+                continue
+            sol = pr.solve(vector_of(rest))
+            res = np.abs(pr.residual(sol.x)).max()
+            Xn, Wn = pr.nodes(sol.x)
+            if res < 1e-13 and Wn.min() > 0 and len(set(map(tuple, np.round(Xn, 9)))) == len(Wn):
+                w, t = pr.unpack(sol.x)
+                orbs = [(k, list(ti), float(wi)) for k, ti, wi in zip(kd, t, w)]
+                best = (Xn, Wn, kd, sol.x)
+                log("dropped orbit %d (%s): %d nodes, unknowns %d, equations %d, residual %.1e, min weight %.2e" % (drop, kinds[drop], len(Wn), pr.unknowns, len(pr.ex), res, Wn.min()))
+                progressed = True
+                break
+        if not progressed or len(best[1]) <= target_nodes:
+            return best
+
+
+def write_rule(outdir, degree, X, W, command):
+    from atlas_symmetry import rule_symmetry_key
+    from build_atlas import margin, moment_residual
+    from rule_io import dumps_rule
+    res = moment_residual("sphere", degree, X, W)
+    assert res < 1e-12 and W.min() > 0 and margin("sphere", X) > -1e-12, (res, W.min())
+    rule = dict(id="CA-S2-%02d-%d-PI-SYM" % (degree, len(W)), family="fully_symmetric", domain="sphere", dimension=3, degree=degree,
+                points=len(W), quality="PI", symmetry=rule_symmetry_key(dict(domain="sphere", nodes=X, weights=W)), origin="found",
+                author="Claude (AI-assisted)",
+                method="Orbit elimination on the sphere (surface of the ball) with octahedral symmetry: start from the Lebedev rule of the next higher order with its orbit parameters, drop the orbit of the smallest total weight (then the next one) while the moment equations of the Oh-invariant polynomials I2^a I3^b (4a + 6b <= n) remain solvable by Levenberg-Marquardt with positive weights.",
+                reproduce=dict(script="code/sphere_orbit_search.py", seed=None, command=command),
+                nodes=X.tolist(), weights=W.tolist())
+    outdir.mkdir(parents=True, exist_ok=True)
+    path = outdir / (rule["id"] + ".json")
+    path.write_text(dumps_rule(rule), encoding="utf8", newline="\n")
+    print("wrote", path)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--degree", type=int, required=True)
+    ap.add_argument("--orbits", default="", help="comma separated orbit kinds a1,a2,a3,b,c,d")
+    ap.add_argument("--out", type=Path)
+    ap.add_argument("--from-rule", type=Path, help="rule file (Lebedev) to start the orbit elimination from; --orbits is then ignored")
+    ap.add_argument("--rule-dir", type=Path, help="write the rule file CA-S2-<degree>-<N>-PI-SYM.json here")
+    a = ap.parse_args()
+    if a.from_rule:
+        from rule_io import unpack_rule
+        d = unpack_rule(json.loads(a.from_rule.read_text(encoding="utf8")))
+        X0, W0 = np.array(d["nodes"], float), np.array(d["weights"], float)
+        Xn, Wn, kinds, x = eliminate(a.degree, X0, W0)
+        if a.rule_dir:
+            write_rule(a.rule_dir, a.degree, Xn, Wn, " ".join(sys.argv))
+        return
+    kinds = a.orbits.split(",")
+    pb = Problem(a.degree, kinds)
+    print("equations %d, unknowns %d" % (len(pb.ex), pb.unknowns))
+    sol = pb.solve()
+    w, t = pb.unpack(sol.x)
+    X, W = pb.nodes(sol.x)
+    print("residual %.2e, nodes %d, min weight %.3e" % (np.abs(pb.residual(sol.x)).max(), len(W), W.min()))
+    if a.out:
+        a.out.mkdir(parents=True, exist_ok=True)
+        (a.out / ("sphere_%d_%d.json" % (a.degree, len(W)))).write_text(json.dumps(dict(degree=a.degree, nodes=X.tolist(), weights=W.tolist(), kinds=kinds, x=sol.x.tolist())))
+
+
+if __name__ == "__main__":
+    main()
