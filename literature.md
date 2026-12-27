@@ -59,6 +59,12 @@ The product-type rules for the disk of this paper are in the family `stroud_leth
 
 _No abstract available._
 
+### R. Franke: Obtaining cubatures for rectangles and other planar regions by using orthogonal polynomials. Math. Comp. 25 (1971) 803–813. <https://doi.org/10.1090/S0025-5718-1971-0300440-5>
+
+Square rules of degree 7 (14 points) and 9 (20 to 24 points), stored in the family `franke_1971`, made by `code/import_franke_1971.py`.
+
+Summary in our own words: the paper gives sufficient conditions for cubature rules of degree 2m-1 with fewer than m^2 points built from common zeros of orthogonal polynomials, and tabulates examples for the square (and a triangle and a half-infinite strip).
+
 ### G. H. Golub, V. Pereyra: The differentiation of pseudo-inverses and nonlinear least squares problems whose variables separate. SIAM J. Numer. Anal. 10 (1973) 413–432. <https://doi.org/10.1137/0710036>
 
 Variable projection: the weights are eliminated by a linear least squares solve. Used in code: stage V of `code/cubature_generic.py --weights varpro` (Levenberg–Marquardt on the nodes only, weights by least squares at every step), run before the joint stage; with the single deterministic start it lowers the node counts on square, cube and triangle. Tried before on random starts (2026-11-12, against plain Levenberg–Marquardt with the same batch and iteration cap, GPU and CPU): clearly worse in converged rules per second there. The family stroud_1971 holds its rules for the unit ball (SN:5-4, SN:5-6, a degree 7 and a degree 15 product rule), computed from the closed formulas by `code/import_ball_stroud.py`; its spherical product form is also the pattern of the start rules of `code/ball_symmetric_search.py`.
