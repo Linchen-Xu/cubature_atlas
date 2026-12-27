@@ -30,6 +30,12 @@
     "n": 42
   },
   {
+    "y": "1971",
+    "t": "R. Franke: Obtaining cubatures for rectangles and other planar regions by using orthogonal polynomials. Mathematics of Computation 25(116) (1971), 803–813. Square rules of degree 7 and 9 with fewer than m^2 points.",
+    "u": "https://doi.org/10.1090/S0025-5718-1971-0300440-5",
+    "n": 61
+  },
+  {
     "y": "1975",
     "t": "R. Piessens, A. Haegemans: Cubature formulas of degree nine for symmetric planar regions. Mathematics of Computation 29(131) (1975), 810–815. Two 18-point rules for the square and one for the disk, 20 digits.",
     "u": "https://doi.org/10.1090/S0025-5718-1975-0368393-5",
