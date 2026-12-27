@@ -109,23 +109,34 @@ def eliminate(degree, X, central, log=print, tries=6, tol=2e-13):
     v = sol.x
     log("start: %d nodes, residual %.1e, min weight %.2e" % (len(rule.nodes(v)[1]), np.abs(sol.fun).max(), v[:len(v) // 3].min()))
     best = v
+    batch = 1 if rule.neq < 500 else 8
     while True:
         P = len(v) // 3
-        if 3 * (P - 1) < rule.neq - 0:
-            break
+        if 3 * (P - batch) < rule.neq:
+            if batch == 1:
+                break
+            batch = 1
+            continue
         w = v[:P]
+        order = np.argsort(w)
         done = False
-        for k in np.argsort(w)[:tries]:
-            idx = [i for i in range(P) if i != k]
+        for k0 in range(0, tries if batch == 1 else 1):
+            drop = set(order[k0:k0 + batch]) if batch > 1 else {order[k0]}
+            idx = [i for i in range(P) if i not in drop]
             v1 = np.concatenate([v[:P][idx], v[P:2 * P][idx], v[2 * P:][idx]])
             s = rule.solve(v1)
-            if np.abs(s.fun).max() < tol and s.x[:P - 1].min() > 0:
+            if np.abs(s.fun).max() < tol and s.x[:len(idx)].min() > 0:
                 v = s.x
                 best = v
                 done = True
-                log("removed %d: %d nodes, residual %.1e, min weight %.2e" % (k, len(rule.nodes(v)[1]), np.abs(s.fun).max(), v[:P - 1].min()))
+                log("removed %d: %d nodes, residual %.1e, min weight %.2e" % (len(drop), len(rule.nodes(v)[1]), np.abs(s.fun).max(), v[:len(idx)].min()))
+                if batch > 1:
+                    batch = min(batch * 2, 64)
                 break
         if not done:
+            if batch > 1:
+                batch //= 2
+                continue
             break
     return rule, best
 
