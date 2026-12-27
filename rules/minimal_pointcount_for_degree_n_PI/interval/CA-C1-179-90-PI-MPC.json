@@ -12,7 +12,7 @@
  "author": "C. F. Gauss",
  "source": "Gauss-Legendre quadrature (C. F. Gauss, 1814; C. G. J. Jacobi, 1826) as a tensor product, on triangle, tetrahedron and pyramid in collapsed coordinates with Gauss-Jacobi rules (Duffy transformation)",
  "reproduce": {"script": "code/gauss_rules.py", "seed": null, "command": "python code/gauss_rules.py --domain interval --orders 90 --out rules/gauss_legendre/interval"},
- "status": "proposed",
+ "status": "proven",
  "nodes": [
   [-0.9996469712866385, 0.0009059323712148331],
   [-0.9981403799385682, 0.00210777877452633],
