@@ -291,10 +291,12 @@ def ball_generic_proof(n, Xq, Wq):
     if len(Wq) > MAX_GENERIC:
         return bad("too many nodes for the generic proof (%d)" % len(Wq))
     orbits = sign_orbits(Xq, Wq)
-    if orbits is None:
-        return bad("the rule is not invariant under the sign changes of the coordinates")
+    asym = orbits is None
+    if asym:
+        # no sign symmetry: every node is an orbit of its own, all monomials are equations
+        orbits = [(list(Xq[i]), Wq[i], 1) for i in range(len(Wq))]
     R = len(orbits)
-    mons = [(a, m) for a, m in moments(n) if not (a[0] % 2 or a[1] % 2 or a[2] % 2)]
+    mons = [(a, m) for a, m in moments(n) if asym or not (a[0] % 2 or a[1] % 2 or a[2] % 2)]
     E = [a for a, _ in mons]
     Mv = [FX.frac(m) for _, m in mons]
     K = len(E)
@@ -305,7 +307,7 @@ def ball_generic_proof(n, Xq, Wq):
     X0 = [[FX.frac(v) for v in o[0]] for o in orbits]
     w0 = [FX.frac(o[1]) * inv_vol for o in orbits]
     sizes = [o[2] for o in orbits]
-    free = [[c for c in range(3) if orbits[r][0][c] != 0] for r in range(R)]
+    free = [[c for c in range(3) if asym or orbits[r][0][c] != 0] for r in range(R)]
     col = {}
     M = 0
     for r in range(R):
