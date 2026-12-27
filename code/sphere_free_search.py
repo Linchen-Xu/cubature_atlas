@@ -41,28 +41,32 @@ class Rule:
             self.neq = sum(2 * l + 1 for l in range(0, degree + 1, 2))
 
     def rows(self, th, ph, need_grad):
-        """Real matrix of (Re, Im) of Y_lm at the points: (neq, P) and, if requested, the derivatives in theta and phi."""
+        """Real matrix of (Re, Im) of Y_lm at the points: (neq, P) and, if requested, the derivatives in theta and phi.
+
+        d/dphi Y_lm = i m Y_lm and d/dtheta Y_lm = m cot(theta) Y_lm + sqrt((l-m)(l+m+1)) exp(-i phi) Y_l,m+1."""
         P = len(th)
         Y = np.empty((self.neq, P))
         Dt = np.empty((self.neq, P)) if need_grad else None
         Dp = np.empty((self.neq, P)) if need_grad else None
+        cot = 1.0 / np.tan(th)
+        eph = np.exp(-1j * ph)
         r = 0
-        for l, m in self.lm:
+        for l in range(0, self.n + 1, 2 if self.central else 1):
+            m = np.arange(l + 1)
+            y = sph_harm_y(l, m[:, None], th[None, :], ph[None, :])
             if need_grad:
-                out = sph_harm_y(l, m, th, ph, diff_n=1)
-                y = sph_harm_y(l, m, th, ph)
-                g = np.array([out[1][i] for i in range(P)])
-                yt, yp = g[:, 0], g[:, 1]
-            else:
-                y = sph_harm_y(l, m, th, ph)
-            parts = [(y.real, None if not need_grad else (yt.real, yp.real))]
-            if m:
-                parts.append((y.imag, None if not need_grad else (yt.imag, yp.imag)))
-            for val, der in parts:
-                Y[r] = val
-                if need_grad:
-                    Dt[r], Dp[r] = der
-                r += 1
+                ynext = np.zeros_like(y)
+                if l > 0:
+                    ynext[:-1] = y[1:]
+                yt = m[:, None] * cot[None] * y + np.sqrt((l - m) * (l + m + 1.0))[:, None] * eph[None] * ynext
+                yp = 1j * m[:, None] * y
+            for k in range(l + 1):
+                for part in ((0, 1) if k else (0,)):
+                    f = (lambda z: z.real) if part == 0 else (lambda z: z.imag)
+                    Y[r] = f(y[k])
+                    if need_grad:
+                        Dt[r], Dp[r] = f(yt[k]), f(yp[k])
+                    r += 1
         return Y, Dt, Dp
 
     def split(self, v):
@@ -82,8 +86,33 @@ class Rule:
         s = 2.0 if self.central else 1.0
         return s * np.hstack([Y, Dt * w, Dp * w])
 
-    def solve(self, v0, max_nfev=60):
-        return least_squares(self.fun, v0, jac=self.jac, method="trf", xtol=1e-15, ftol=1e-15, gtol=1e-15, max_nfev=max_nfev)
+    def solve(self, v, max_nfev=60, tol=1e-14):
+        """Levenberg-Marquardt in the dual form: dx = -J^T (J J^T + lam I)^-1 F (more unknowns than equations is typical)."""
+        F = self.fun(v)
+        cost = F @ F
+        lam = 1e-3
+        for it in range(max_nfev):
+            if np.abs(F).max() < tol:
+                break
+            J = self.jac(v)
+            A = J @ J.T
+            scale = np.trace(A) / len(A)
+            while True:
+                try:
+                    dx = -J.T @ np.linalg.solve(A + lam * scale * np.eye(len(A)), F)
+                except np.linalg.LinAlgError:
+                    lam *= 10
+                    continue
+                v1 = v + dx
+                F1 = self.fun(v1)
+                if F1 @ F1 < cost:
+                    v, F, cost = v1, F1, F1 @ F1
+                    lam = max(lam / 5, 1e-14)
+                    break
+                lam *= 5
+                if lam > 1e8:
+                    return v, F
+        return v, F
 
     def nodes(self, v):
         w, th, ph = self.split(v)
@@ -113,9 +142,8 @@ def eliminate(degree, X, central, log=print, tries=6, tol=2e-13, checkpoint=None
     th, ph = angles(X)
     w = np.full(len(X), 4 * math.pi / (len(X) * (2 if central else 1)))
     v = np.concatenate([w, th, ph])
-    sol = rule.solve(v)
-    v = sol.x
-    log("start: %d nodes, residual %.1e, min weight %.2e" % (len(rule.nodes(v)[1]), np.abs(sol.fun).max(), v[:len(v) // 3].min()))
+    v, F0 = rule.solve(v)
+    log("start: %d nodes, residual %.1e, min weight %.2e" % (len(rule.nodes(v)[1]), np.abs(F0).max(), v[:len(v) // 3].min()))
     if resume is not None and Path(resume).exists():
         v = np.load(resume)
         log("resumed from %s: %d nodes" % (resume, len(rule.nodes(v)[1])))
@@ -135,14 +163,14 @@ def eliminate(degree, X, central, log=print, tries=6, tol=2e-13, checkpoint=None
             drop = set(order[k0:k0 + batch]) if batch > 1 else {order[k0]}
             idx = [i for i in range(P) if i not in drop]
             v1 = np.concatenate([v[:P][idx], v[P:2 * P][idx], v[2 * P:][idx]])
-            s = rule.solve(v1)
-            if np.abs(s.fun).max() < tol and s.x[:len(idx)].min() > 0:
-                v = s.x
+            x1, F1 = rule.solve(v1)
+            if np.abs(F1).max() < tol and x1[:len(idx)].min() > 0:
+                v = x1
                 best = v
                 if checkpoint:
                     np.save(checkpoint, v)
                 done = True
-                log("removed %d: %d nodes, residual %.1e, min weight %.2e" % (len(drop), len(rule.nodes(v)[1]), np.abs(s.fun).max(), v[:len(idx)].min()))
+                log("removed %d: %d nodes, residual %.1e, min weight %.2e" % (len(drop), len(rule.nodes(v)[1]), np.abs(F1).max(), v[:len(idx)].min()))
                 if batch > 1:
                     batch = min(batch * 2, 64)
                 break
