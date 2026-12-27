@@ -4,7 +4,7 @@ S. I. Konyaev, Ninth-order quadrature formulas invariant with respect to the ico
 (1977) 784-787 (rule 1 for the weight 3/(4 pi) on the ball):
     centre, weight a0 = 2096/42525;  12 icosahedron vertices on the spheres rho_1,2 = sqrt(81 -/+ 6 sqrt 31) / 11 with the
     weights a_1,2 = (491691 +/- 54101 sqrt 31) / 21092400;  20 face centres on the sphere rho_c = 3 / sqrt 11.
-The weight of the face centres follows from the sum of the weights (equal to 1, equal to 1331/68040).  Vertices: the poles
+The weight of the face centres follows from the sum of the weights (equal to 1, equal to 1331/68040); the paper prints 1331/102060, a misprint.  Vertices: the poles
 and two rings at the polar angle arctan 2, azimuths 2 pi k / 5 (upper ring) and pi (2k + 1) / 5 (lower ring).  60 digits,
 rounded to double precision, nothing is moved.
 
@@ -73,7 +73,7 @@ def main():
         raise ValueError("residual %.2e" % res)
     rule = dict(id="CA-B3-09-45-PI-KO", family="konyaev_1977", domain="ball", dimension=3, degree=9, points=len(W), quality="PI",
                 origin="literature", symmetry=rule_symmetry_key(dict(domain="ball", nodes=X, weights=W)), author="Konyaev",
-                source="S. I. Konyaev, Dokl. Akad. Nauk SSSR 233(5) (1977) 784-787, rule 1 for the ball",
+                source="S. I. Konyaev, Dokl. Akad. Nauk SSSR 233(5) (1977) 784-787, rule 1 for the ball (the printed weight 1331/102060 of the face centres is a misprint, the sum of the weights gives 1331/68040)",
                 method="Nodes and weights computed from the closed formulas of the paper (60 digits, rounded to double precision); imported by code/import_ball_konyaev.py.",
                 nodes=X.tolist(), weights=W.tolist())
     a.out.mkdir(parents=True, exist_ok=True)
