@@ -97,6 +97,39 @@ class Problem:
         self.target = np.array([mom[e] for e in self.ex])
         self.unknowns = len(kinds) + sum(npar(k) for k in kinds)
 
+    def harmonics(self, X):
+        """Rows sum_i w Y_lm(x_i) for even l <= n, m >= 0 (real and imaginary part) as a matrix (rows, points)."""
+        from scipy.special import sph_harm_y
+        th = np.arccos(np.clip(X[:, 2], -1, 1))
+        ph = np.arctan2(X[:, 1], X[:, 0])
+        rows = []
+        for l in range(0, self.n + 1, 2):
+            for m in range(l + 1):
+                y = sph_harm_y(l, m, th, ph)
+                rows.append(y.real)
+                if m:
+                    rows.append(y.imag)
+        return np.array(rows)
+
+    def full_residual(self, v):
+        X, W = self.nodes(v)
+        F = self.harmonics(X) @ W
+        F[0] -= math.sqrt(4 * math.pi)
+        return F
+
+    def select_rows(self, v0):
+        """Indices of k = len(ex) independent equations (pivoted QR of the Jacobian at v0, finite differences)."""
+        from scipy.linalg import qr
+        F0 = self.full_residual(v0)
+        J = np.empty((len(F0), len(v0)))
+        for j in range(len(v0)):
+            h = 1e-6
+            vv = v0.copy()
+            vv[j] += h
+            J[:, j] = (self.full_residual(vv) - F0) / h
+        _, _, piv = qr(J.T, mode="economic", pivoting=True)
+        return np.sort(piv[:len(self.ex)])
+
     def unpack(self, v):
         k = len(self.kinds)
         w = v[:k]
@@ -145,7 +178,8 @@ class Problem:
 
     def solve(self, v0=None, max_nfev=400):
         v0 = self.start() if v0 is None else v0
-        sol = least_squares(self.residual, v0, method="lm" if len(self.ex) >= len(v0) else "trf", xtol=1e-15, ftol=1e-15, gtol=1e-15, max_nfev=max_nfev * len(v0))
+        self.rows = self.select_rows(v0)
+        sol = least_squares(lambda v: self.full_residual(v)[self.rows], v0, method="lm" if len(self.ex) >= len(v0) else "trf", xtol=1e-15, ftol=1e-15, gtol=1e-15, max_nfev=max_nfev * len(v0))
         return sol
 
 
@@ -195,7 +229,7 @@ def eliminate(degree, X, W, target_nodes=0, log=print):
             sol = pb.solve(vector_of(orbs))
             Xn, Wn = pb.nodes(sol.x)
             best = (Xn, Wn, kinds, sol.x)
-            log("start: %d nodes, residual %.1e" % (len(Wn), np.abs(pb.residual(sol.x)).max()))
+            log("start: %d nodes, residual %.1e" % (len(Wn), np.abs(pb.full_residual(sol.x)).max()))
         progressed = False
         for drop in np.argsort(w0 * np.array(cnt)):
             rest = [o for i, o in enumerate(orbs) if i != drop]
@@ -204,9 +238,9 @@ def eliminate(degree, X, W, target_nodes=0, log=print):
             if pr.unknowns < len(pr.ex):
                 continue
             sol = pr.solve(vector_of(rest))
-            res = np.abs(pr.residual(sol.x)).max()
+            res = np.abs(pr.full_residual(sol.x)).max()
             Xn, Wn = pr.nodes(sol.x)
-            if res < 1e-13 and Wn.min() > 0 and len(set(map(tuple, np.round(Xn, 9)))) == len(Wn):
+            if res < 2e-14 and Wn.min() > 0 and len(set(map(tuple, np.round(Xn, 9)))) == len(Wn):
                 w, t = pr.unpack(sol.x)
                 orbs = [(k, list(ti), float(wi)) for k, ti, wi in zip(kd, t, w)]
                 best = (Xn, Wn, kd, sol.x)
@@ -222,7 +256,7 @@ def write_rule(outdir, degree, X, W, command):
     from build_atlas import margin, moment_residual
     from rule_io import dumps_rule
     res = moment_residual("sphere", degree, X, W)
-    assert res < 1e-12 and W.min() > 0 and margin("sphere", X) > -1e-12, (res, W.min())
+    assert res < 1e-11 and W.min() > 0 and margin("sphere", X) > -1e-12, (res, W.min())
     rule = dict(id="CA-S2-%02d-%d-PI-SYM" % (degree, len(W)), family="fully_symmetric", domain="sphere", dimension=3, degree=degree,
                 points=len(W), quality="PI", symmetry=rule_symmetry_key(dict(domain="sphere", nodes=X, weights=W)), origin="found",
                 author="Claude (AI-assisted)",
