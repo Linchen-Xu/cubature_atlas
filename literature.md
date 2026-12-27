@@ -59,6 +59,12 @@ The product-type rules for the disk of this paper are in the family `stroud_leth
 
 _No abstract available._
 
+### P. Rabinowitz, N. Richter: Perfectly symmetric two-dimensional integration formulas with minimal numbers of points. Math. Comp. 23 (1969) 765–779. <https://doi.org/10.1090/S0025-5718-1969-0258281-4>
+
+Fully symmetric rules for the square (degree 9 to 15, 20 to 48 points) and the disk (degree 9 to 15, 20 to 44 points), stored in the family `rabinowitz_richter_1969`, made by `code/import_rabinowitz_richter_1969.py`.
+
+Summary in our own words: the paper constructs fully symmetric rules with as few points as possible for several planar regions and weight functions and tabulates generators and weights.
+
 ### R. Franke: Obtaining cubatures for rectangles and other planar regions by using orthogonal polynomials. Math. Comp. 25 (1971) 803–813. <https://doi.org/10.1090/S0025-5718-1971-0300440-5>
 
 Square rules of degree 7 (14 points) and 9 (20 to 24 points), stored in the family `franke_1971`, made by `code/import_franke_1971.py`.
