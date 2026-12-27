@@ -142,7 +142,10 @@ def eliminate(degree, X, central, log=print, tries=6, tol=2e-13, checkpoint=None
     th, ph = angles(X)
     w = np.full(len(X), 4 * math.pi / (len(X) * (2 if central else 1)))
     v = np.concatenate([w, th, ph])
-    v, F0 = rule.solve(v)
+    if resume is not None and Path(resume).exists():
+        F0 = np.zeros(1)
+    else:
+        v, F0 = rule.solve(v)
     log("start: %d nodes, residual %.1e, min weight %.2e" % (len(rule.nodes(v)[1]), np.abs(F0).max(), v[:len(v) // 3].min()))
     if resume is not None and Path(resume).exists():
         v = np.load(resume)
@@ -163,7 +166,7 @@ def eliminate(degree, X, central, log=print, tries=6, tol=2e-13, checkpoint=None
             drop = set(order[k0:k0 + batch]) if batch > 1 else {order[k0]}
             idx = [i for i in range(P) if i not in drop]
             v1 = np.concatenate([v[:P][idx], v[P:2 * P][idx], v[2 * P:][idx]])
-            x1, F1 = rule.solve(v1)
+            x1, F1 = rule.solve(v1, max_nfev=25 if rule.neq > 1000 else 60)
             if np.abs(F1).max() < tol and x1[:len(idx)].min() > 0:
                 v = x1
                 best = v
