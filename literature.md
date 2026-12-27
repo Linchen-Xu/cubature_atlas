@@ -83,6 +83,12 @@ Lower bound for the number of nodes; listed in the references of the documentati
 
 Summary in our own words, the publisher's abstract is not reproduced: it recalls that Gauss formulae have the fewest nodes among all quadrature formulae of a given degree on an interval, and says that the multidimensional analogue needs lower bounds for the number of nodes together with information on how sharp they are.
 
+### S. I. Konyaev: Ninth-order quadrature formulas invariant with respect to the icosahedral group. Dokl. Akad. Nauk SSSR 233(5) (1977) 784–787. <https://www.mathnet.ru/eng/dan40411>
+
+The 45-point rule of degree 9 for the unit ball (rule 1 for the weight 3/(4π)) is in the family `konyaev_1977`, made by `code/import_ball_konyaev.py` from its closed formulas; its weight of the 20 face-centre nodes follows from the sum of the weights.
+
+_No abstract available._
+
 ### A. Genz: Testing multidimensional integration routines. In: B. Ford, J. C. Rault, F. Thomasset (eds.), Tools, Methods, and Languages for Scientific and Engineering Computation. North-Holland (1984) 81–94. ISBN 0-444-87570-0. <https://people.math.sc.edu/Burkardt/f_src/testpack/testpack.html>
 
 Introduces the test-integrand families used to assess multidimensional integration routines; cited in the documentation together with Kaarnioja's paper on their exact integral values.
