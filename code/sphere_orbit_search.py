@@ -176,7 +176,7 @@ class Problem:
                 pars.append([.05 + (math.pi / 2 - .1) * u * .6, .05 + (math.pi / 4 - .1) * u2])
         return np.concatenate([w0] + [np.array(p) for p in pars])
 
-    def solve(self, v0=None, max_nfev=400):
+    def solve(self, v0=None, max_nfev=30):
         v0 = self.start() if v0 is None else v0
         self.rows = self.select_rows(v0)
         sol = least_squares(lambda v: self.full_residual(v)[self.rows], v0, method="lm" if len(self.ex) >= len(v0) else "trf", xtol=1e-15, ftol=1e-15, gtol=1e-15, max_nfev=max_nfev * len(v0))
@@ -231,8 +231,20 @@ def eliminate(degree, X, W, target_nodes=0, log=print):
             best = (Xn, Wn, kinds, sol.x)
             log("start: %d nodes, residual %.1e" % (len(Wn), np.abs(pb.full_residual(sol.x)).max()))
         progressed = False
-        for drop in np.argsort(w0 * np.array(cnt)):
-            rest = [o for i, o in enumerate(orbs) if i != drop]
+        order = list(np.argsort(w0 * np.array(cnt)))
+        cands = [("drop", i, [o for j, o in enumerate(orbs) if j != i]) for i in order]
+        for i in order:
+            if kinds[i] != "d":
+                continue
+            lat, lon = orbs[i][1]
+            q = np.sort(np.abs(base_point("d", [lat, lon])))[::-1]
+            u, v = (q[0] + q[1]) / 2, (q[1] + q[2]) / 2
+            alts = [("c", [math.atan2(q[1], q[0])]),
+                    ("b", [math.acos(q[2] / math.sqrt(2 * u * u + q[2] ** 2))]),
+                    ("b", [math.acos(q[0] / math.sqrt(2 * v * v + q[0] ** 2))])]
+            for kd, par in alts:
+                cands.append(("demote", i, [o for j, o in enumerate(orbs) if j != i] + [(kd, par, orbs[i][2])]))
+        for mode, drop, rest in cands:
             kd = [o[0] for o in rest]
             pr = Problem(degree, kd)
             if pr.unknowns < len(pr.ex):
@@ -240,11 +252,11 @@ def eliminate(degree, X, W, target_nodes=0, log=print):
             sol = pr.solve(vector_of(rest))
             res = np.abs(pr.full_residual(sol.x)).max()
             Xn, Wn = pr.nodes(sol.x)
-            if res < 2e-14 and Wn.min() > 0 and len(set(map(tuple, np.round(Xn, 9)))) == len(Wn):
+            if res < 2e-14 and Wn.min() > 0 and len(set(map(tuple, np.round(Xn, 9)))) == len(Wn) and len(Wn) < len(best[1]):
                 w, t = pr.unpack(sol.x)
                 orbs = [(k, list(ti), float(wi)) for k, ti, wi in zip(kd, t, w)]
                 best = (Xn, Wn, kd, sol.x)
-                log("dropped orbit %d (%s): %d nodes, unknowns %d, equations %d, residual %.1e, min weight %.2e" % (drop, kinds[drop], len(Wn), pr.unknowns, len(pr.ex), res, Wn.min()))
+                log("%s orbit %d (%s): %d nodes, unknowns %d, equations %d, residual %.1e, min weight %.2e" % (mode, drop, kinds[drop], len(Wn), pr.unknowns, len(pr.ex), res, Wn.min()))
                 progressed = True
                 break
         if not progressed or len(best[1]) <= target_nodes:
