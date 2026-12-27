@@ -97,7 +97,15 @@ def read_points(path):
     return np.loadtxt(path)
 
 
-def eliminate(degree, X, central, log=print, tries=6, tol=2e-13):
+def fibonacci_points(count):
+    i = np.arange(count) + 0.5
+    z = 1 - 2 * i / count
+    ph = math.pi * (1 + 5 ** 0.5) * i
+    r = np.sqrt(1 - z * z)
+    return np.stack([r * np.cos(ph), r * np.sin(ph), z], axis=1)
+
+
+def eliminate(degree, X, central, log=print, tries=6, tol=2e-13, checkpoint=None, resume=None):
     rule = Rule(degree, central)
     if central:
         keep = [i for i in range(len(X)) if (X[i, 2] > 1e-12 or (abs(X[i, 2]) <= 1e-12 and (X[i, 1] > 1e-12 or (abs(X[i, 1]) <= 1e-12 and X[i, 0] > 0))))]
@@ -108,6 +116,9 @@ def eliminate(degree, X, central, log=print, tries=6, tol=2e-13):
     sol = rule.solve(v)
     v = sol.x
     log("start: %d nodes, residual %.1e, min weight %.2e" % (len(rule.nodes(v)[1]), np.abs(sol.fun).max(), v[:len(v) // 3].min()))
+    if resume is not None and Path(resume).exists():
+        v = np.load(resume)
+        log("resumed from %s: %d nodes" % (resume, len(rule.nodes(v)[1])))
     best = v
     batch = 1 if rule.neq < 500 else 8
     while True:
@@ -128,6 +139,8 @@ def eliminate(degree, X, central, log=print, tries=6, tol=2e-13):
             if np.abs(s.fun).max() < tol and s.x[:len(idx)].min() > 0:
                 v = s.x
                 best = v
+                if checkpoint:
+                    np.save(checkpoint, v)
                 done = True
                 log("removed %d: %d nodes, residual %.1e, min weight %.2e" % (len(drop), len(rule.nodes(v)[1]), np.abs(s.fun).max(), v[:len(idx)].min()))
                 if batch > 1:
@@ -161,12 +174,14 @@ def write_rule(outdir, degree, X, W, command, central):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--degree", type=int, required=True)
-    ap.add_argument("--start", type=Path, required=True, help="Womersley point file (rows: x y z)")
+    ap.add_argument("--start", type=Path, help="Womersley point file (rows: x y z)")
+    ap.add_argument("--fibonacci", type=int, help="instead of --start: Fibonacci spiral with this many nodes (cold start)")
     ap.add_argument("--central", action="store_true", help="central symmetry: antipodal pairs with equal weights")
+    ap.add_argument("--checkpoint", type=Path, help="save the current rule (npy) after each removal; reused on restart")
     ap.add_argument("--rule-dir", type=Path)
     a = ap.parse_args()
-    X = read_points(a.start)
-    rule, v = eliminate(a.degree, X, a.central, log=lambda *s: print(*s, flush=True))
+    X = fibonacci_points(a.fibonacci) if a.fibonacci else read_points(a.start)
+    rule, v = eliminate(a.degree, X, a.central, checkpoint=a.checkpoint, resume=a.checkpoint, log=lambda *s: print(*s, flush=True))
     Xn, Wn = rule.nodes(v)
     print("final: %d nodes" % len(Wn))
     if a.rule_dir:
