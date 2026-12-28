@@ -9,7 +9,7 @@
  "symmetry": "central",
  "origin": "found",
  "author": "OpenAI Codex (AI-assisted)",
- "status": "proposed",
+ "status": "proven",
  "method": "Exact copy of rules/equal_weights/sphere/CA-S2-17-156-PI-EQW.json; nodes and weights unchanged. Fixed equal weights, damped harmonic moment fitting from a Fibonacci spiral.",
  "reproduce": {"script": "code/sphere_equal_search.py", "seed": null, "command": "OPENBLAS_NUM_THREADS=1 python code/sphere_equal_search.py 17 150 152 154 156 158 160 162 --central --out /tmp/seq && python code/sphere_grid_search.py --degree 17 --family theoretical_weights --mode central --grid auto --points 157 --seed 42 --tries 4 --seconds 175.0 --out DIR --from-rule rules/equal_weights/sphere/CA-S2-17-156-PI-EQW.json"},
  "nodes": [
