@@ -298,7 +298,7 @@
   [1.0, 0.9731321766314183, 0.0003303083863474562],
   [1.0, 1.0, 5.406574394463668e-05]
  ],
- "status": "proposed",
+ "status": "proven",
  "origin": "found",
  "author": "Cubature Atlas numerical search",
  "method": "17x17 tensor-product Gauss-Lobatto rule on [-1, 1]^2",

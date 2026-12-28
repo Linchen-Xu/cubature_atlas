@@ -1,0 +1,33 @@
+{
+ "id": "CA-C2-33-324-PI-SBR",
+ "file": "rules/boundary_collocated_recursive/square/CA-C2-33-324-PI-SBR.json",
+ "domain": "square",
+ "degree": 33,
+ "points": 324,
+ "quality": "PI",
+ "status": "proposed",
+ "sha": "5a380bac2217800d",
+ "stored": {
+  "res_bound": 1.0553340725769703e-14,
+  "res_ok": true,
+  "margin_exact": 0.0,
+  "minw_exact": 4.271861249946602e-05,
+  "quality_exact": "PI"
+ },
+ "exist": {
+  "proved": true,
+  "r": 2.0976978196676523e-16,
+  "kratio": 0.6666666673329549,
+  "mode": "sym8",
+  "equations": 81,
+  "unknowns": 117,
+  "dist": 3.4673389249530626e-15,
+  "pos": true,
+  "neg": false,
+  "weights_proved": "P",
+  "quality_proved": "PI"
+ },
+ "seconds": 0.16,
+ "ok_stored": true,
+ "ok_exist": true
+}

@@ -1,0 +1,34 @@
+{
+ "id": "CA-S2-29-314-PI-SYM",
+ "file": "rules/fully_symmetric/sphere/CA-S2-29-314-PI-SYM.json",
+ "domain": "sphere",
+ "degree": 29,
+ "points": 314,
+ "quality": "PI",
+ "status": "proposed",
+ "sha": "a222d71e0f204482",
+ "stored": {
+  "res_bound": 9.141005015767652e-16,
+  "res_ok": true,
+  "margin_exact": -1.967771590303038e-16,
+  "minw_exact": 0.03007584911719482,
+  "quality_exact": "PI"
+ },
+ "exist": {
+  "proved": true,
+  "r": 3.3052099464342062e-15,
+  "mode": "sym48",
+  "equations": 24,
+  "unknowns": 24,
+  "dist": 2.90790691029452e-14,
+  "pos": true,
+  "neg": false,
+  "inside": true,
+  "outside": false,
+  "weights_proved": "P",
+  "quality_proved": "PI"
+ },
+ "seconds": 0.58,
+ "ok_stored": true,
+ "ok_exist": true
+}

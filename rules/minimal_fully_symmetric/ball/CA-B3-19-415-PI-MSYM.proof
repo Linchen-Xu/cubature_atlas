@@ -1,0 +1,38 @@
+{
+ "id": "CA-B3-19-415-PI-MSYM",
+ "file": "rules/minimal_fully_symmetric/ball/CA-B3-19-415-PI-MSYM.json",
+ "domain": "ball",
+ "degree": 19,
+ "points": 415,
+ "quality": "PI",
+ "status": "proposed",
+ "sha": "639bbba1779b951c",
+ "stored": {
+  "res_bound": 6.30137805290424e-17,
+  "res_ok": true,
+  "margin_exact": 0.0009764820359763338,
+  "minw_exact": 0.00020269835792340125,
+  "quality_exact": "PI"
+ },
+ "exist": {
+  "proved": true,
+  "mode": "ball-cartesian-central",
+  "dist": 2.172520119188372e-13,
+  "r": 9.052113576709257e-15,
+  "equations": 715,
+  "unknowns": 829,
+  "free": 114,
+  "orbits": 208,
+  "contraction": 3.43718254084641e-09,
+  "ratio": 0.5000000034371826,
+  "pos": true,
+  "neg": false,
+  "inside": true,
+  "outside": false,
+  "weights_proved": "P",
+  "quality_proved": "PI"
+ },
+ "seconds": 5.89,
+ "ok_stored": true,
+ "ok_exist": true
+}

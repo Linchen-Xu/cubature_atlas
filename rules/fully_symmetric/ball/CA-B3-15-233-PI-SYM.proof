@@ -1,0 +1,32 @@
+{
+ "id": "CA-B3-15-233-PI-SYM",
+ "file": "rules/fully_symmetric/ball/CA-B3-15-233-PI-SYM.json",
+ "domain": "ball",
+ "degree": 15,
+ "points": 233,
+ "quality": "PI",
+ "status": "proposed",
+ "sha": "0ead6cbab1d57b7f",
+ "stored": {
+  "res_bound": 5.551170188406664e-17,
+  "res_ok": true,
+  "margin_exact": 0.00663140997574585,
+  "minw_exact": 0.005229628168473007,
+  "quality_exact": "PI"
+ },
+ "exist": {
+  "proved": true,
+  "mode": "ball-generic",
+  "dist": 6.885116150803332e-09,
+  "pos": true,
+  "neg": false,
+  "inside": true,
+  "outside": false,
+  "orbits": 45,
+  "weights_proved": "P",
+  "quality_proved": "PI"
+ },
+ "seconds": 5.94,
+ "ok_stored": true,
+ "ok_exist": true
+}
