@@ -70,7 +70,7 @@ class GaussLegendreTests(unittest.TestCase):
 
 
     def test_family_is_protected(self):
-        with open(os.path.join(ROOT, "rules", "literature", "1d", "gauss_legendre_1814", "family.json"), encoding="utf8") as fh:
+        with open(os.path.join(ROOT, "rules", "literature", "1d", "interval", "sym", "gauss_legendre_1814", "family.json"), encoding="utf8") as fh:
             fam = json.load(fh)
         self.assertEqual(fam["role"], "gauss")
         self.assertEqual(fam["tag"], "GL")

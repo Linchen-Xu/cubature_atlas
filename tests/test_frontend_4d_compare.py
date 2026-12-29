@@ -58,7 +58,7 @@ for(const [dom,order] of Object.entries({tesseract:384,pentatope:120,hyperball:3
 st.dom='tesseract';LANG='en';
 translations=JSON.parse(fs.readFileSync('i18n/en.json','utf8'));
 DOM.tesseract.vol=16;
-const data=JSON.parse(fs.readFileSync('rules/literature/4d/frontin_2021/tesseract/CA-C4-11-272-PI-FR.json','utf8'));
+const data=JSON.parse(fs.readFileSync('rules/literature/4d/tesseract/sym/frontin_2021/CA-C4-11-272-PI-FR.json','utf8'));
 const r={pts:data.nodes},fills=[];
 const ctx=new Proxy({fill(){fills.push(this.fillStyle);}}, {get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
 const canvas=()=>({clientWidth:320,clientHeight:320});

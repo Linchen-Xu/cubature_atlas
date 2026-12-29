@@ -167,7 +167,8 @@ class ImportJaskowiec2021CubeTests(unittest.TestCase):
             "jaskowiec_sukumar_2021_nonsym": ("JN21", 17),
         }
         for fam_id, (tag, count) in expected_counts.items():
-            fam_dir = os.path.join(ROOT, "rules", "literature", "3d", fam_id)
+            from rule_paths import family_directory, domain_directory
+            fam_dir = family_directory(os.path.join(ROOT, "rules"), fam_id)
             with open(os.path.join(fam_dir, "family.json"), encoding="utf-8") as fh:
                 meta = json.load(fh)
             self.assertEqual(meta["id"], fam_id)
@@ -175,8 +176,8 @@ class ImportJaskowiec2021CubeTests(unittest.TestCase):
             self.assertEqual(meta["role"], "literature")
             self.assertEqual(meta["quality"], "PI")
             self.assertEqual(meta["references"], [24])
-            cube_dir = os.path.join(fam_dir, "cube")
-            json_files = sorted(fn for fn in os.listdir(cube_dir) if fn.endswith(".json"))
+            cube_dir = domain_directory(os.path.join(ROOT, "rules"), fam_id, "cube")
+            json_files = sorted(fn for fn in os.listdir(cube_dir) if fn.startswith("CA-") and fn.endswith(".json"))
             self.assertEqual(len(json_files), count)
             for fn in json_files:
                 with open(os.path.join(cube_dir, fn), encoding="utf-8") as fh:

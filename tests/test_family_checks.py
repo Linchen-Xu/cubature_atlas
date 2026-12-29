@@ -53,7 +53,7 @@ class FamilyTests(unittest.TestCase):
             program["check"](dict(_q="PO", domain="square", degree=1, points=2))
 
     def test_changed_rules_only(self):
-        name = "rules/literature/1d/equal_weights_1874/interval/CA-C1-03-2-PI-EQW.json"
+        name = "rules/literature/1d/interval/sym/equal_weights_1874/CA-C1-03-2-PI-EQW.json"
         with patch.object(subprocess, "check_output", return_value=(name + "\0").encode()) as git:
             self.assertEqual(check_families.changed("HEAD^1"), [ROOT / name])
             self.assertIn("--no-renames", git.call_args.args[0])

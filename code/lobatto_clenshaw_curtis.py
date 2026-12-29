@@ -8,7 +8,7 @@ All weights are positive and all nodes lie in the closed interval (quality PI).
 Usage:
     python code/lobatto_clenshaw_curtis.py                      # both families, every degree up to 200 is covered
     python code/lobatto_clenshaw_curtis.py --family clenshaw_curtis --nodes 5
-Proof: python tools/verify_rigorous.py --strict --save rules/literature/1d/gauss_lobatto_1852/interval/*.json rules/literature/1d/clenshaw_curtis_1960/interval/*.json
+Proof: python tools/verify_rigorous.py --strict --save rules/literature/1d/interval/sym/gauss_lobatto_1852/*.json rules/literature/1d/interval/sym/clenshaw_curtis_1960/*.json
 """
 import argparse
 import math

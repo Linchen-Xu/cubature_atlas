@@ -441,16 +441,12 @@ def load_atlas_rules(repo_root, domain, quality="PI"):
     atlas_domain = "cube" if domain == "cube" else "tetra"
     rules = []
     rules_dir = os.path.join(repo_root, "rules")
-    for family, _ in family_directories(rules_dir):
-        folder = domain_directory(rules_dir, family, atlas_domain)
-        if not os.path.isdir(folder):
-            continue
-        for name in sorted(os.listdir(folder)):
-            if name.endswith(".json"):
-                with open(os.path.join(folder, name)) as handle:
-                    data = unpack_rule(json.load(handle))
-                if data.get("quality") == quality:
-                    rules.append(data)
+    from rule_paths import domain_rule_files
+    for path in domain_rule_files(rules_dir, atlas_domain):
+        with open(path) as handle:
+            data = unpack_rule(json.load(handle))
+        if data.get("quality") == quality:
+            rules.append(data)
     return rules
 
 
@@ -459,17 +455,11 @@ def load_best_atlas_rules(repo_root, domain, quality="PI"):
     atlas_domain = "cube" if domain == "cube" else "tetra"
     rules = []
     rules_dir = os.path.join(repo_root, "rules")
-    for family, _ in family_directories(rules_dir):
-        folder = domain_directory(rules_dir, family, atlas_domain)
-        if not os.path.isdir(folder):
-            continue
-        for name in sorted(os.listdir(folder)):
-            if not name.endswith(".json"):
-                continue
-            with open(os.path.join(folder, name)) as handle:
-                data = unpack_rule(json.load(handle))
-            if data.get("quality") != quality:
-                continue
+    from rule_paths import domain_rule_files
+    for path in domain_rule_files(rules_dir, atlas_domain):
+        with open(path) as handle:
+            data = unpack_rule(json.load(handle))
+        if data.get("quality") == quality:
             rules.append(data)
     best = {}
     max_degree = max(rule["degree"] for rule in rules)

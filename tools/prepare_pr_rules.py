@@ -31,9 +31,9 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
 from rule_io import _Number, content_sha, dumps_rule, smallest_first, unpack_rule
-from rule_paths import family_directory, path_identity, relocated_rule_path, legacy_rule_path
+from rule_paths import family_directory, path_identity, relocated_rule_path, legacy_rule_path, equivalent_rule_paths
 
-RULE_OR_PROOF_RE = re.compile(r"^rules/(?:literature/[1-4]d/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+|atlas/(?:sym|asym)/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+|atlas/boundary_collocated/[A-Za-z0-9_.-]+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/[A-Za-z0-9_.-]+\.(json|proof)$")
+RULE_OR_PROOF_RE = re.compile(r"^rules/(?:literature/[1-4]d/[A-Za-z0-9_.-]+/(?:sym|asym)/[A-Za-z0-9_.-]+|literature/[1-4]d/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+|atlas/(?:sym|asym)/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+|atlas/boundary_collocated/[A-Za-z0-9_.-]+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/[A-Za-z0-9_.-]+\.(json|proof)$")
 STATUS_LINE_RE = re.compile(r'^ "status": .*?(,?)$', re.M)
 AFTER_STATUS_ANCHOR_RE = re.compile(r'^( "(?:symmetry|quality)": .*,)$', re.M)
 
@@ -150,7 +150,7 @@ def base_file(base, path):
     result = subprocess.run(command, cwd=ROOT, capture_output=True, encoding="utf8")
     if result.returncode:
         # A recorded source can refer to either side of the physical migration.
-        for alternative in dict.fromkeys((relocated_rule_path(path), legacy_rule_path(path))):
+        for alternative in equivalent_rule_paths(path):
             if alternative == path:
                 continue
             result = subprocess.run(["git", "show", commit + ":" + alternative], cwd=ROOT,
@@ -401,7 +401,7 @@ def is_new_literature(rule_path, base):
         ["git", "rev-parse", "--verify", "--end-of-options", base + "^{commit}"],
         cwd=ROOT, capture_output=True, text=True, check=True,
     ).stdout.strip()
-    candidates = list(dict.fromkeys((path, relocated_rule_path(path), legacy_rule_path(path))))
+    candidates = equivalent_rule_paths(path)
     # ls-tree also succeeds when a path is absent, unlike git show. Errors
     # therefore fail closed instead of being mistaken for a new file.
     found = subprocess.run(["git", "ls-tree", "-r", "--name-only", commit, "--", *candidates],

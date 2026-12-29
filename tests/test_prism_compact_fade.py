@@ -31,7 +31,7 @@ class PrismCompactFadeTests(unittest.TestCase):
         np.testing.assert_allclose(numeric,J@d,rtol=1e-7,atol=1e-12)
 
     def test_actual_compact_orbit_fading(self):
-        src=compact.load_rule(ROOT/"rules/literature/3d/diallo_worku_2026/prism/CA-W3-05-16-PI-DW.json")
+        src=compact.load_rule(ROOT/"rules/literature/3d/prism/sym/diallo_worku_2026/CA-W3-05-16-PI-DW.json")
         rows=orthogonal.orbits(src["nodes"],src["weights"])
         s=compact.CompactSystem(3)
         sol=fade.candidate(s,rows,time.monotonic()+15,4,15)
@@ -46,8 +46,8 @@ class PrismCompactFadeTests(unittest.TestCase):
     def test_cli_writes_both_families_and_replay_path(self):
         import tempfile
         from unittest.mock import patch
-        source = ROOT/"rules/literature/3d/diallo_worku_2026/prism/CA-W3-05-16-PI-DW.json"
-        label = "rules/literature/3d/diallo_worku_2026/prism/CA-W3-05-16-PI-DW.json"
+        source = ROOT/"rules/literature/3d/prism/sym/diallo_worku_2026/CA-W3-05-16-PI-DW.json"
+        label = "rules/literature/3d/prism/sym/diallo_worku_2026/CA-W3-05-16-PI-DW.json"
         for family,tag in (("minimal_pointcount_for_degree_n_PI","MPC"),
                            ("minimal_fully_symmetric","MSYM")):
             with self.subTest(family=family), tempfile.TemporaryDirectory() as tmp:
@@ -72,7 +72,7 @@ class PrismCompactFadeTests(unittest.TestCase):
         from unittest.mock import patch
         import family_search as driver
 
-        source=driver.RULES/"literature/3d/diallo_worku_2026/prism/CA-W3-27-1080-PI-DW.json"
+        source=driver.RULES/"literature/3d/prism/sym/diallo_worku_2026/CA-W3-27-1080-PI-DW.json"
         opts=SimpleNamespace(tries=3, seed=42, timeout=180, solver="auto", starter="auto")
         for family,tag in ((driver.PI,"MPC"),("minimal_fully_symmetric","MSYM")):
             with self.subTest(family=family), tempfile.TemporaryDirectory() as tmp:

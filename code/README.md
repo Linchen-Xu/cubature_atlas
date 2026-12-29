@@ -214,7 +214,7 @@ final rule must pass the ordinary numerical atlas check.
 Example:
 
 ```sh
-python code/prism_orthogonal_search.py --from-rule rules/literature/3d/diallo_worku_2026/prism/CA-W3-21-545-PI-DW.json --degree 21 --tries 1 --skip 6 --max-nfev 700 --seconds 105 --out candidates
+python code/prism_orthogonal_search.py --from-rule rules/literature/3d/prism/sym/diallo_worku_2026/CA-W3-21-545-PI-DW.json --degree 21 --tries 1 --skip 6 --max-nfev 700 --seconds 105 --out candidates
 ```
 
 The example reduced the 545-node start to 539 nodes. It is not a minimality

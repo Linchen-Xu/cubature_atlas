@@ -1299,7 +1299,7 @@ function docHTML(){var h=[];
   var fs='<div><h3 id="e-fam">'+t('famH')+'</h3>';
   ATLAS.families.forEach(function(f){var cnt=0;Object.keys(f.rules||{}).forEach(function(d){cnt+=f.rules[d].length;});
     fs+='<h3 id="fam-'+f.id+'" style="font-size:15px;margin-top:16px">'+f.name[LANG]+'</h3><p>'+f.description[LANG]+(f.references&&f.references.length?' '+cite.apply(null,f.references):'')+'</p>'+
-      '<p class="sub" style="font-size:13px;margin:0">'+t('famDir')+': <code>'+Array.from(new Set(Object.values(f.folders||{}).map(function(x){return x.slice(0,x.lastIndexOf('/')+1);}))).join('</code> · <code>')+'</code> · '+cnt+' '+t('famRules')+(f.role==='own'?' · '+t('famRoleOwn'):'')+'</p>';});
+      '<p class="sub" style="font-size:13px;margin:0">'+t('famDir')+': <code>'+Array.from(new Set(Object.values(f.allFolders||{}).flat().concat(Object.values(f.folders||{})).map(function(x){return x+'/';}))).join('</code> · <code>')+'</code> · '+cnt+' '+t('famRules')+(f.role==='own'?' · '+t('famRoleOwn'):'')+'</p>';});
   h.push(fs+'</div>');return h.join('');}
 
 var REFS=ATLAS.refs;
@@ -1964,12 +1964,13 @@ function renderRuleIndex(){
     var countLine=document.createElement('small'),count=(ruleCatalog[dataDomain]||[]).filter(function(e){return e.family===family;}).length;
     countLine.textContent=t('dataRuleCount').replace('{n}',fmt(count));
     heading.append(countLine);
-    var folderLine=document.createElement('small'),folder=document.createElement('a');
-    folder.href=ATLAS.links.repo+'/tree/main/'+((family.folders||{})[dataDomain]||('rules/'+encodeURIComponent(family.id)+'/'+encodeURIComponent(dataDomain)));
-    markExternalLink(folder);
-    folder.textContent=t('dataFolder');
-    folder.setAttribute('aria-label',t('dataFolder')+' · '+name);
-    folderLine.append(folder);
+    var folderLine=document.createElement('small'),paths=family.allFolders?.[dataDomain]||[(family.folders||{})[dataDomain]||('rules/'+encodeURIComponent(family.id)+'/'+encodeURIComponent(dataDomain))];
+    paths.forEach(function(path,i){var folder=document.createElement('a');
+      folder.href=ATLAS.links.repo+'/tree/main/'+path;markExternalLink(folder);
+      folder.textContent=paths.length===1?t('dataFolder'):path.split('/').slice(-2).join('/');
+      folder.setAttribute('aria-label',t('dataFolder')+' · '+name+' · '+path);
+      if(i)folderLine.append(' · ');folderLine.append(folder);
+    });
     heading.append(folderLine);
     header.append(heading);
   });

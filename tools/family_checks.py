@@ -14,7 +14,7 @@ import numpy as np
 
 import boundary_check
 import build_atlas as atlas
-from rule_paths import domain_directory, family_directory, family_rule_files
+from rule_paths import domain_directory, domain_directories, domain_rule_files, family_directory, family_rule_files
 
 ROOT = Path(__file__).resolve().parents[1]
 RULES = ROOT / "rules"
@@ -132,7 +132,7 @@ def check_file(folder, path, check):
     require(path.suffix == ".json" and match, "expected CA-<domain>-<degree>-<count>-<quality>-<tag>.json")
     domain = next(key for key, code in atlas.SYM.items() if code == match[1])
     if path.is_relative_to(RULES):
-        require(path.parent == domain_directory(RULES, family, domain).resolve(), "wrong family or domain directory")
+        require(path.parent in {p.resolve() for d, p in domain_directories(RULES, family) if d == domain}, "wrong family or domain directory")
     task = (family, meta["tag"], meta.get("quality"), domain, path.name, str(path), True, False)
     rule, errors = atlas._load_and_check_rule(task, keep_nodes=True)
     require(not errors, "\n".join(errors))
@@ -206,7 +206,7 @@ def beats_pi(rule):
     """An exterior search rule must save points over every PI rule at this degree."""
     degree = rule["degree"]
     domain = rule["domain"]
-    for path in (p for family, _ in atlas.family_directories(RULES) for p in domain_directory(RULES, family, domain).glob(f"CA-*-{degree:02}-*-PI-*.json")):
+    for path in domain_rule_files(RULES, domain, f"CA-*-{degree:02}-*-PI-*.json"):
         match = atlas.ID_RE.fullmatch(path.stem)
         if match and int(match[3]) <= rule["points"]:
             raise ValueError(f"no point saving over {path.stem}")

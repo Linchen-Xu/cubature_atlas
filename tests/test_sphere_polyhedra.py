@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 from atlas_symmetry import domain_maps, symmetry_key, symmetry_maps
+from rule_paths import family_directory, family_rule_files
 import family_checks
 from rule_io import write_rule
 from sphere_polyhedra import has_improper_symmetry
@@ -90,7 +91,7 @@ class SpherePolyhedraTests(unittest.TestCase):
                      ("polyhedra_symmetric", icosahedron(), 5),
                      ("polyhedra_nonsymmetric", proper_octahedral_orbit() @ rotation(), 3)]
             for family, x, degree in cases:
-                folder = ROOT / "rules" / "literature" / "2d" / family
+                folder = family_directory(ROOT / "rules", family)
                 check = runpy.run_path(str(folder / "check.py"))["check"]
                 data = rule_for(x, family, degree)
                 path = Path(tmp) / (data["id"] + ".json")
@@ -105,7 +106,7 @@ class SpherePolyhedraTests(unittest.TestCase):
                     check(data)
                 data["reference"] = 63
                 opposite = "polyhedra_nonsymmetric" if family == "polyhedra_symmetric" else "polyhedra_symmetric"
-                other = runpy.run_path(str(ROOT / "rules" / "literature" / "2d" / opposite / "check.py"))["check"]
+                other = runpy.run_path(str(family_directory(ROOT / "rules", opposite) / "check.py"))["check"]
                 with self.assertRaisesRegex(ValueError, "orientation-reversing"):
                     other(data)
 
@@ -135,7 +136,7 @@ assert.strictEqual(selected.rule.id,'earlier');
         from unittest.mock import patch
         import build_atlas as atlas
 
-        f = json.loads((ROOT / "rules/literature/2d/polyhedra_symmetric/family.json").read_text())
+        f = json.loads((ROOT / "rules/literature/2d/sphere/sym/bellet_brachet_croisille_2022/family.json").read_text())
         r = rule_for(tetrahedron(), f["id"], 2)
         r.update(reference=66, _q="PI", _bc=None, _rec=None, symmetry="demi")
         f["rules"] = [r]

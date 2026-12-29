@@ -61,8 +61,8 @@ class FourDimensionalTests(unittest.TestCase):
 
     def test_literature_rules(self):
         import json
-        root = Path(__file__).resolve().parents[1] / "rules" / "literature" / "4d" / "frontin_2021"
-        files = sorted(root.glob("*/CA-*.json"))
+        root = Path(__file__).resolve().parents[1] / "rules" / "literature" / "4d"
+        files = sorted(root.glob("*/sym/frontin_2021/CA-*.json"))
         if not files:
             self.skipTest("no 4D rule files")
         from rule_io import unpack_rule

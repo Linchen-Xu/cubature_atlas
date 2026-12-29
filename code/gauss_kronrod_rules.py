@@ -274,7 +274,7 @@ def build_rule_dict(m, nodes, weights, orders_arg=None):
     """Build the Atlas rule dictionary for K_{2m+1}."""
     n = 2 * m + 1
     degree = exact_degree(m)
-    cmd = "python code/gauss_kronrod_rules.py --out rules/literature/1d/gauss_kronrod_1964/interval"
+    cmd = "python code/gauss_kronrod_rules.py --out rules/literature/1d/interval/sym/gauss_kronrod_1964"
     if orders_arg:
         cmd += " --orders %s" % orders_arg
     rule = {
