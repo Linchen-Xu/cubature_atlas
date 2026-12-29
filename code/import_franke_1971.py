@@ -15,7 +15,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "tools"))
-from rule_paths import domain_directory, family_directory
+from rule_paths import domain_directory, family_directory, rule_destination
 from rule_io import dumps_rule  # noqa: E402
 
 FAMILY = "franke_1971"
@@ -128,6 +128,8 @@ def main():
                 "origin": "literature", "method": "taken from the literature (digits as printed, symmetric points generated), moment equations re-checked by the build",
                 "author": "Franke", "source": SOURCE % name, "status": "proven",
                 "nodes": [[x, y] for x, y, w in nodes], "weights": [w for x, y, w in nodes]}
+        outdir = str(rule_destination(os.path.join(root, "rules"), rule))
+        os.makedirs(outdir, exist_ok=True)
         with open(os.path.join(outdir, rid + ".json"), "w", encoding="utf-8", newline="\n") as fh:
             fh.write(dumps_rule(rule).rstrip("\n") + "\n")
         print(rid, name, "sum w =", sum(w for x, y, w in nodes))

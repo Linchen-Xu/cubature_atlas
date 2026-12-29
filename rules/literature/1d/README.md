@@ -1,11 +1,11 @@
 # One-dimensional quadrature rules
 
-All interval data and matching proof files are stored here. The year in each
+All interval data and matching proof files are stored in `interval/sym/<source_year>/`. The year in each
 directory identifies the historical method (not the date the individual
 numerical files were generated). Logical family IDs, rule IDs, individual
 authorship, source metadata, numeric tokens and proof hashes are unchanged.
 Families also containing multidimensional rules keep their shared family
-metadata and checker at the existing top-level family directory.
+metadata and checker in their canonical family directory.
 
 | Directory | Year source |
 |---|---|

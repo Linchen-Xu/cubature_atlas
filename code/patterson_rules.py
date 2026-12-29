@@ -175,7 +175,7 @@ def main():
             "method": "Patterson's nested extension of Gauss-Legendre rules, recomputed from the defining orthogonality conditions with 1500 bit ball arithmetic and rounded to double precision",
             "author": "T. N. L. Patterson",
             "source": "T. N. L. Patterson: The optimum addition of points to quadrature formulae. Math. Comp. 22 (1968) 847-856.",
-            "reproduce": {"script": "code/patterson_rules.py", "seed": None, "command": "python code/patterson_rules.py --out rules/literature/1d/patterson_1968/interval"},
+            "reproduce": {"script": "code/patterson_rules.py", "seed": None, "command": "python code/patterson_rules.py --out rules/literature/1d/interval/sym/patterson_1968"},
             "status": "unproven",
             "nodes": [[float(x), float(w)] for x, w in zip(nodes, weights)],
         }

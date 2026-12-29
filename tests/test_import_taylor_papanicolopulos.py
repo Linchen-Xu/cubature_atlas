@@ -47,7 +47,7 @@ class TaylorPapanicolopulosTests(unittest.TestCase):
         }
         for (fid, dom), count in expected_counts.items():
             ddir = str(domain_directory(os.path.join(ROOT, "rules"), fid, dom))
-            jsons = sorted(f for f in os.listdir(ddir) if f.endswith(".json"))
+            jsons = sorted(f for f in os.listdir(ddir) if f.startswith("CA-") and f.endswith(".json"))
             self.assertEqual(len(jsons), count, f"{fid}/{dom}")
             for fn in jsons:
                 jp = os.path.join(ddir, fn)

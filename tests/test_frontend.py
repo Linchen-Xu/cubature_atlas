@@ -20,7 +20,7 @@ class FrontendTests(unittest.TestCase):
 const assert=require('assert'),fs=require('fs'),html=fs.readFileSync('site_template/index.html','utf8');
 const read=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
 const DOM={tesseract:{dim:4,box:true,vol:16},pentatope:{dim:4,box:false,vol:1/24}};
-const r=JSON.parse(fs.readFileSync('rules/literature/4d/shukla_2026/tesseract/CA-C4-07-52-PI-SH.json','utf8'));
+const r=JSON.parse(fs.readFileSync('rules/literature/4d/tesseract/asym/shukla_2026/CA-C4-07-52-PI-SH.json','utf8'));
 const st={dom:'tesseract',size:true}, hov={i:-1}, t=k=>k, cssv=k=>'#666', window={devicePixelRatio:1};
 const zoomCtx=()=>1,lastCol=p=>p.at(-1),OVERLAY_COLORS=['blue','red'];
 eval(read('function inDomain(dm,p)', 'var last=0'));
@@ -1131,6 +1131,10 @@ for(const dim of [2,3]){
         fams = [
             {"id": "xiao_gimbutas_2010", "role": "literature", "rules": [{"domain": "triangle"}]},
             {"id": "minimal_pi", "role": "pi", "rules": [{"domain": "tetra"}]},
+            {"id": "shukla_2026", "role": "literature", "rules": [{"domain": "tesseract", "id": "CA-C4-07-52-PI-SH"}]},
+            {"id": "womersley_2018", "role": "literature", "rules": [{"domain": "sphere", "id": "CA-S2-03-6-PI-WO"}]},
+            {"id": "gauss_kronrod", "role": "literature", "rules": [{"domain": "interval", "id": "CA-C1-05-3-PI-GK"}]},
+            {"id": "diallo_worku_2026", "role": "literature", "rules": [{"domain": "prism", "id": "CA-W3-05-16-PI-DW"}]},
             {"id": "minimal_fully_symmetric", "role": "own", "rules": [{"domain": "ball"}, {"domain": "cube"}]},
         ]
         page = build_atlas.render_404(fams)
@@ -1148,16 +1152,17 @@ const cases = [
   ["/square/", "", "", "/?dom=square"],
   ["/cubature_atlas/de/tesseract/lit/7/", "?tab=examples", "", "/cubature_atlas/de/?dom=tesseract&src=lit&n=7&tab=examples"],
   ["/cubature_atlas/zh/pentatope/npi/3/", "", "", "/cubature_atlas/zh/?dom=pentatope&src=found&n=3"],
-  ["/cubature_atlas/rules/literature/4d/shukla_2026/tesseract/CA-C4-07-52-PI-SH.json", "", "", "https://github.com/jukzi/cubature_atlas/blob/main/rules/literature/4d/shukla_2026/tesseract/CA-C4-07-52-PI-SH.json"],
+  ["/cubature_atlas/rules/literature/4d/shukla_2026/tesseract/CA-C4-07-52-PI-SH.json", "", "", "https://github.com/jukzi/cubature_atlas/blob/main/rules/literature/4d/tesseract/asym/shukla_2026/CA-C4-07-52-PI-SH.json"],
+  ["/cubature_atlas/rules/literature/4d/tesseract/asym/shukla_2026/CA-C4-07-52-PI-SH.json", "", "", "https://github.com/jukzi/cubature_atlas/blob/main/rules/literature/4d/tesseract/asym/shukla_2026/CA-C4-07-52-PI-SH.json"],
   ["/cubature_atlas/interval/lob/5/", "", "", "/cubature_atlas/?dom=interval&src=lob&n=5"],
   ["/cubature_atlas/de/cube/fully_symmetric/29/", "?tab=views", "#tbl", "/cubature_atlas/de/?dom=cube&src=f%3Aminimal_fully_symmetric&n=29&tab=views#tbl"],
   ["/cubature_atlas/ball/fully_symmetric/6/", "", "", "/cubature_atlas/?dom=ball&src=f%3Aminimal_fully_symmetric&n=7"],
   ["/cubature_atlas/rules/fully_symmetric/cube/CA-C3-29-1243-PI-SYM.json", "", "", "https://github.com/jukzi/cubature_atlas/blob/9866147f5494dcb832a2e3290818e6aca39c4ee9/rules/fully_symmetric/cube/CA-C3-29-1243-PI-SYM.json"],
   ["/cubature_atlas/tetra/invalid_src/8/", "", "", null],
   ["/cubature_atlas/rules/foo/square/", "", "", null],
-  ["/cubature_atlas/rules/gauss_kronrod/interval/CA-C1-05-3-PI-GK.json", "", "", "https://github.com/jukzi/cubature_atlas/blob/main/rules/literature/1d/gauss_kronrod_1964/interval/CA-C1-05-3-PI-GK.json"],
-  ["/cubature_atlas/rules/womersley_2018/sphere/CA-S2-03-6-PI-WO.json", "", "", "https://github.com/jukzi/cubature_atlas/blob/main/rules/literature/2d/womersley_2018/sphere/CA-S2-03-6-PI-WO.json"],
-  ["/cubature_atlas/de/rules/literature/3d/diallo_worku_2026/prism/CA-W3-05-16-PI-DW.html", "", "", "https://github.com/jukzi/cubature_atlas/blob/main/rules/literature/3d/diallo_worku_2026/prism/CA-W3-05-16-PI-DW.json"],
+  ["/cubature_atlas/rules/gauss_kronrod/interval/CA-C1-05-3-PI-GK.json", "", "", "https://github.com/jukzi/cubature_atlas/blob/main/rules/literature/1d/interval/sym/gauss_kronrod_1964/CA-C1-05-3-PI-GK.json"],
+  ["/cubature_atlas/rules/womersley_2018/sphere/CA-S2-03-6-PI-WO.json", "", "", "https://github.com/jukzi/cubature_atlas/blob/main/rules/literature/2d/sphere/sym/womersley_2018/CA-S2-03-6-PI-WO.json"],
+  ["/cubature_atlas/de/rules/literature/3d/diallo_worku_2026/prism/CA-W3-05-16-PI-DW.html", "", "", "https://github.com/jukzi/cubature_atlas/blob/main/rules/literature/3d/prism/sym/diallo_worku_2026/CA-W3-05-16-PI-DW.json"],
   ["/cubature_atlas/rules/foo/square/CA-C2-01-1-PI-T.html", "", "", "https://github.com/jukzi/cubature_atlas/blob/main/rules/foo/square/CA-C2-01-1-PI-T.json"],
   ["/cubature_atlas/de/rules/foo/square/CA-C2-01-1-PI-T.html", "", "", "https://github.com/jukzi/cubature_atlas/blob/main/rules/foo/square/CA-C2-01-1-PI-T.json"],
   ["/cubature_atlas/ru/cube/npi/8/", "", "", "/cubature_atlas/ru/?dom=cube&src=found&n=8"],
@@ -1412,7 +1417,7 @@ process.stdout.write(JSON.stringify(out));
                 have = np.array(got[dom + str(m)])
                 order = lambda p: p[np.lexsort(np.round(p[:, :-1], 11).T)]
                 np.testing.assert_allclose(order(have), order(want), rtol=0, atol=2e-15)
-        with open(os.path.join(ROOT, "rules", "literature", "1d", "gauss_legendre_1814", "interval", "CA-C1-201-101-PI-GL.json"), encoding="utf8") as fh:
+        with open(os.path.join(ROOT, "rules", "literature", "1d", "interval", "sym", "gauss_legendre_1814", "CA-C1-201-101-PI-GL.json"), encoding="utf8") as fh:
             np.testing.assert_allclose(got["stored"], json.load(fh)["nodes"], rtol=0, atol=1e-100)
         for key, (x, w) in got["jacobi"].items():
             a, m = map(int, key.split("|"))

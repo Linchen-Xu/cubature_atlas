@@ -4,7 +4,7 @@ Before working on the repository, read and follow [README.md](README.md), [CONTR
 
 ## Pull requests
 
-Use the canonical family/domain paths from `tools/rule_paths.py`. Atlas own families reside in `rules/atlas/{sym,asym}/`; their logical IDs remain unchanged.
+Use the canonical family/domain paths from `tools/rule_paths.py`. Atlas own families reside in `rules/atlas/{sym,asym}/`; their logical IDs remain unchanged. Literature rules reside in `rules/literature/<intrinsic dimension>/<domain>/<sym|asym>/<source_year>/` (the sphere surface is 2D and the 3-sphere surface is 3D). Preserve logical source family IDs and exact source JSON/proofs when changing physical paths. A mixed literature source may have multiple rule directories for one domain; use `domain_directories` or `rule_destination` rather than guessing a single directory.
 
 
 - Fetch the latest `origin/main` and start each improvement on its own `ai/<topic>` branch. Open a ready-for-review PR directly against `main`. Never push to `main`, open drafts or stack PRs on other feature branches.

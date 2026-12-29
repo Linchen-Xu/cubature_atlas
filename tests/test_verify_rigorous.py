@@ -829,7 +829,7 @@ class NegativeWeightQuality(unittest.TestCase):
         )
 
     def test_newton_cotes_ni_rule_sets_neg_and_passes_verdict(self):
-        nc_path = os.path.join(vr.ROOT, "rules", "literature", "1d", "newton_cotes_1722", "interval", "CA-C1-09-9-NI-NC.json")
+        nc_path = os.path.join(vr.ROOT, "rules", "literature", "1d", "interval", "sym", "newton_cotes_1722", "CA-C1-09-9-NI-NC.json")
         res = vr.check_rule(nc_path)
         ok1, ok2 = vr.verdict(res)
         self.assertTrue(ok1)
@@ -842,7 +842,7 @@ class NegativeWeightQuality(unittest.TestCase):
 class DoubleWordCentreBox(unittest.TestCase):
     def test_low_part_lowers_the_exact_residual_and_the_box(self):
         import json
-        path = os.path.join(vr.ROOT, "rules", "literature", "2d", "diallo_worku_2026", "square", "CA-C2-15-48-PI-DW.json")
+        path = os.path.join(vr.ROOT, "rules", "literature", "2d", "square", "sym", "diallo_worku_2026", "CA-C2-15-48-PI-DW.json")
         with open(path, encoding="utf8") as fh:
             nodes = json.load(fh)["nodes"]
         X = [p[:2] for p in nodes]

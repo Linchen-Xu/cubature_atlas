@@ -1,10 +1,11 @@
 """Physical rule storage, independent of stable logical family IDs.
 
-Published families live in intrinsic-dimension folders (the sphere is 2D).
+Published families live under dimension/domain/symmetry/source_year (S2 is 2D).
 A family spanning dimensions keeps exactly one metadata/checker directory.
 Historical flat paths continue to identify the same rule and proof.
 """
 from pathlib import Path, PurePosixPath
+import re
 
 INTERVAL_FOLDERS = {
     "newton_cotes": "newton_cotes_1722",
@@ -82,7 +83,7 @@ ATLAS_IDS["atlas/boundary_collocated"] = "boundary_collocated"  # interim migrat
 INTRINSIC_DIMENSION = {
     "interval": "1d", "triangle": "2d", "square": "2d", "disk": "2d", "sphere": "2d",
     "tetra": "3d", "cube": "3d", "pyramid": "3d", "prism": "3d", "ball": "3d",
-    "tesseract": "4d", "pentatope": "4d",
+    "tesseract": "4d", "pentatope": "4d", "hyperball": "4d", "sphere3": "3d",
 }
 DIMENSIONS = ("1d", "2d", "3d", "4d")
 
@@ -93,6 +94,110 @@ def interval_root(rules):
 
 def literature_slug(family):
     return INTERVAL_FOLDERS.get(family, family)
+
+
+# Logical family IDs are immutable, even when two papers use the same author/year
+# or an umbrella family has multiple individual references.
+ASYM_SLUG_IDS = {
+    "jaskowiec_sukumar_2020": "jaskowiec_sukumar_2020_nonsym",
+    "jaskowiec_sukumar_2021": "jaskowiec_sukumar_2021_nonsym",
+    "papanicolopulos_2016": "papanicolopulos_asymmetric_2016",
+}
+POLYHEDRAL_SLUGS = {
+    "mclaren_1963", "hardin_sloane_1992", "hardin_sloane_1996",
+    "bellet_brachet_croisille_2022", "bellet_brachet_croisille_2024",
+}
+POLYHEDRAL_REFERENCES = {
+    63: "mclaren_1963", 64: "hardin_sloane_1996", 65: "bellet_brachet_croisille_2022",
+    66: "bellet_brachet_croisille_2024", 67: "hardin_sloane_1992",
+}
+NEW_LITERATURE_SLUG = re.compile(r"[a-z0-9_]+_[0-9]{4}")
+EXPLICIT_SYMMETRIC = {
+    "jaskowiec_sukumar_2020", "jaskowiec_sukumar_2021", "papanicolopulos_2015",
+    "papanicolopulos_2016", "polyhedra_symmetric", "chuluunbaatar_2022",
+    "diallo_worku_2026", "frontin_2021", "wandzura_xiao_2003",
+    "witherden_vincent_2015", "worku_hicken_zingg_2024", "williams_2020",
+    "vandergalien_2026", "konyaev_1977", "gauss_legendre",
+}
+EXPLICIT_ASYMMETRIC = set(ASYM_SLUG_IDS.values()) | {"polyhedra_nonsymmetric", "taylor_2008"}
+REPO_RULES = Path(__file__).resolve().parents[1] / "rules"
+
+
+def literature_family(dom, symmetry, slug):
+    if dom == "interval":
+        return INTERVAL_IDS.get(slug)
+    if dom == "sphere" and slug in POLYHEDRAL_SLUGS:
+        return "polyhedra_symmetric" if symmetry == "sym" else "polyhedra_nonsymmetric"
+    if symmetry == "asym" and slug in ASYM_SLUG_IDS:
+        return ASYM_SLUG_IDS[slug]
+    # Historical radial-literature IDs retain their meaning.
+    return {"stroud_ball_1967": "stroud_1967_ball", "stenger_ball_1971": "stenger_1971_ball"}.get(slug, slug)
+
+
+def literature_folders(rules, family=None, domain=None):
+    """Enumerate canonical new leaf directories, never their metadata files."""
+    root = Path(rules) / "literature"
+    for dim in DIMENSIONS:
+        dimension = root / dim
+        if not dimension.is_dir():
+            continue
+        domains = [dimension / domain] if domain else sorted(dimension.iterdir())
+        for ddir in domains:
+            dom = ddir.name
+            if not ddir.is_dir() or INTRINSIC_DIMENSION.get(dom) != dim:
+                continue
+            for sym in ("sym", "asym"):
+                group = ddir / sym
+                if not group.is_dir():
+                    continue
+                for path in sorted(group.iterdir()):
+                    if not path.is_dir() or not NEW_LITERATURE_SLUG.fullmatch(path.name):
+                        continue
+                    fid = literature_family(dom, sym, path.name)
+                    if fid is not None and (family is None or family == fid):
+                        yield fid, dom, path
+
+
+def new_layout(rules):
+    return (Path(rules) / "literature" / "1d" / "interval").is_dir()
+
+
+def new_literature_directory(rules, family, domain, symmetry=None, reference=None):
+    """Destination for a new literature rule, using source's declared family
+    class, then the atlas symmetry convention for mixed literature."""
+    if family in EXPLICIT_SYMMETRIC or domain == "interval":
+        sym = "sym"
+    elif family in EXPLICIT_ASYMMETRIC:
+        sym = "asym"
+    else:
+        key = symmetry or "none"
+        disk = domain == "disk" and re.fullmatch(r"d[0-9]+", key) and int(key[1:]) % 2 == 0
+        sym = "sym" if key == "full" or disk else "asym"
+    slug = next((name for name, fid in ASYM_SLUG_IDS.items() if fid == family), literature_slug(family))
+    if family.startswith("polyhedra_"):
+        slug = POLYHEDRAL_REFERENCES.get(reference)
+        if slug is None:
+            raise ValueError(f"{family}: a publication reference is required")
+    slug = {"stroud_1967_ball": "stroud_ball_1967", "stenger_1971_ball": "stenger_ball_1971"}.get(slug, slug)
+    return Path(rules) / "literature" / INTRINSIC_DIMENSION[domain] / domain / sym / slug
+
+
+def rule_destination(rules, rule):
+    """Choose exact existing rule location, or classify a newly imported rule."""
+    rules = Path(rules)
+    family, dom = rule["family"], rule["domain"]
+    name = rule["id"] + ".json"
+    for d, folder in domain_directories(rules, family):
+        if d == dom and (folder / name).is_file():
+            return folder
+    if new_layout(rules) and (dom == "interval" or family not in ATLAS_FOLDERS):
+        symmetry = rule.get("symmetry")
+        if not symmetry and family not in EXPLICIT_SYMMETRIC | EXPLICIT_ASYMMETRIC and dom != "interval":
+            from atlas_symmetry import rule_symmetry_key
+            from rule_io import unpack_rule
+            symmetry = rule_symmetry_key(unpack_rule(dict(rule)))
+        return new_literature_directory(rules, family, dom, symmetry, rule.get("reference"))
+    return domain_directory(rules, family, dom)
 
 
 def family_directory(rules, family):
@@ -106,6 +211,12 @@ def family_directory(rules, family):
             return canonical
         # Historical checkouts and isolated fixtures still use flat storage.
         return root
+    homes = [path for _, _, path in literature_folders(rules, family)
+             if (path / "family.json").is_file()]
+    if len(homes) > 1:
+        raise ValueError(f"duplicate metadata directory for {family}")
+    if homes:
+        return homes[0]
     slug = literature_slug(family)
     for dim in DIMENSIONS:
         path = rules / "literature" / dim / slug
@@ -125,6 +236,16 @@ def domain_directory(rules, family, domain):
     old = rules / family / domain
     dim = INTRINSIC_DIMENSION.get(domain)
     folder = family_directory(rules, family)
+    leaves = [path for _, _, path in literature_folders(rules, family, domain)]
+    if leaves:
+        # Metadata home if it covers this domain, otherwise stable first leaf.
+        # Readers of a mixed family must use domain_directories or rule_file.
+        return folder if folder in leaves else leaves[0]
+    if new_layout(rules) and dim and (domain == "interval" and family in INTERVAL_FOLDERS
+                                    or family in LITERATURE_HOMES and family not in ATLAS_FOLDERS):
+        if family.startswith("polyhedra_"):
+            return folder
+        return new_literature_directory(rules, family, domain)
     if dim:
         # Atlas multidimensional destinations belong only to their selected
         # metadata directory, even when an old flat family still exists.
@@ -166,13 +287,29 @@ def family_directories(rules):
             if family in dirs and dirs[family] != rules / family:
                 raise ValueError(f"duplicate metadata directory for {family}")
             dirs[family] = path
+    seen = set()
+    for family, _, path in literature_folders(rules):
+        if not (path / "family.json").is_file():
+            continue
+        if family in seen:
+            raise ValueError(f"duplicate metadata directory for {family}")
+        seen.add(family)
+        dirs[family] = path
     return sorted(dirs.items())
 
 
 def domain_directories(rules, family):
     rules = Path(rules)
     folder = family_directory(rules, family)
-    dirs = {p.name: p for p in folder.iterdir() if p.is_dir() and p.name != "__pycache__"}
+    leaves = [(dom, path) for _, dom, path in literature_folders(rules, family)]
+    dirs = {p.name: p for p in folder.iterdir() if p.is_dir() and p.name != "__pycache__"} if folder.is_dir() else {}
+    # A family may span multiple symmetry buckets in one domain. Each leaf
+    # is scanned exactly once; a stale pre-migration directory cannot shadow it.
+    if leaves:
+        seen_domains = {dom for dom, _ in leaves}
+        dirs = {dom: path for dom, path in dirs.items() if dom not in seen_domains}
+    else:
+        seen_domains = set()
     slug = literature_slug(family)
     for dim in DIMENSIONS:
         root = rules / "literature" / dim / slug
@@ -183,10 +320,12 @@ def domain_directories(rules, family):
                 continue
             if INTRINSIC_DIMENSION.get(path.name) != dim:
                 raise ValueError(f"wrong intrinsic dimension: {path}")
+            if path.name in seen_domains:
+                continue
             if path.name in dirs and dirs[path.name] != path:
                 raise ValueError(f"duplicate domain directories for {family}/{path.name}")
             dirs[path.name] = path
-    return sorted(dirs.items())
+    return sorted([*dirs.items(), *leaves], key=lambda item: (item[0], str(item[1])))
 
 
 def domain_rule_files(rules, domain, pattern="CA-*.json"):
@@ -194,6 +333,7 @@ def domain_rule_files(rules, domain, pattern="CA-*.json"):
     rules = Path(rules)
     paths = list(rules.glob(f"*/{domain}/{pattern}"))
     paths.extend(rules.glob(f"literature/*d/*/{domain}/{pattern}"))
+    paths.extend(rules.glob(f"literature/*d/{domain}/*/*/{pattern}"))
     paths.extend(rules.glob(f"atlas/*/{domain}/{pattern}"))
     paths.extend(rules.glob(f"atlas/*/*/{domain}/{pattern}"))
     # Do not let stale local rule files become canonical warm starts or
@@ -209,8 +349,8 @@ def domain_rule_files(rules, domain, pattern="CA-*.json"):
         if actual_domain != domain:
             continue
         if family not in directories:
-            directories[family] = domain_directory(rules, family, domain)
-        if path.parent == directories[family]:
+            directories[family] = {folder for dom, folder in domain_directories(rules, family) if dom == domain}
+        if path.parent in directories[family]:
             selected.append(path)
     return sorted(selected)
 
@@ -222,7 +362,7 @@ def rule_files(rules, suffix=".json"):
 
 def family_rule_files(rules, family, suffix=".json"):
     for _, directory in domain_directories(rules, family):
-        yield from sorted(directory.glob("*" + suffix))
+        yield from (p for p in sorted(directory.glob("*" + suffix)) if p.name != "family.json")
 
 
 def path_identity(path):
@@ -234,6 +374,13 @@ def path_identity(path):
         folder = "/".join(parts[1:-2])
         if folder in ATLAS_IDS and parts[-2] in INTRINSIC_DIMENSION:
             return ATLAS_IDS[folder], parts[-2], parts[-1]
+    if len(parts) == 7 and parts[:2] == ("rules", "literature"):
+        dim, domain, sym, slug, name = parts[2:]
+        if (INTRINSIC_DIMENSION.get(domain) == dim and sym in ("sym", "asym")
+                and NEW_LITERATURE_SLUG.fullmatch(slug)):
+            family = literature_family(domain, sym, slug)
+            if family is not None:
+                return family, domain, name
     if len(parts) == 6 and parts[:2] == ("rules", "literature"):
         dim, slug, domain, name = parts[2:]
         family = INTERVAL_IDS.get(slug, slug)
@@ -244,15 +391,46 @@ def path_identity(path):
     raise ValueError(f"not a canonical rule path: {path}")
 
 
-def relocated_rule_path(path):
+def rule_file(rules, family, domain, name):
+    """Resolve a known rule in a mixed family without guessing its symmetry."""
+    choices = [path / name for _, _, path in literature_folders(rules, family, domain)
+               if (path / name).is_file()]
+    if len(choices) > 1:
+        raise ValueError(f"duplicate rule {family}/{domain}/{name}")
+    return choices[0] if choices else domain_directory(rules, family, domain) / name
+
+
+def old_nested_rule_path(path):
     family, domain, name = path_identity(path)
     dim = INTRINSIC_DIMENSION.get(domain)
     if dim and ((dim == "1d" and family in INTERVAL_FOLDERS)
                 or (dim != "1d" and family in LITERATURE_HOMES)):
         return str(PurePosixPath("rules", "literature", dim, literature_slug(family), domain, name))
+    return str(PurePosixPath(path))
+
+
+def relocated_rule_path(path):
+    family, domain, name = path_identity(path)
+    if new_layout(REPO_RULES):
+        for _, _, folder in literature_folders(REPO_RULES, family, domain):
+            if (folder / name).is_file():
+                return "rules/" + (folder / name).relative_to(REPO_RULES).as_posix()
+        if domain == "interval" and family in INTERVAL_FOLDERS or family in LITERATURE_HOMES and family not in ATLAS_FOLDERS:
+            if not family.startswith("polyhedra_"):
+                folder = domain_directory(REPO_RULES, family, domain)
+                return "rules/" + (folder / name).relative_to(REPO_RULES).as_posix()
     if family in ATLAS_FOLDERS:
         return str(PurePosixPath("rules", ATLAS_FOLDERS[family], domain, name))
-    return str(PurePosixPath(path))
+    return old_nested_rule_path(path)
+
+
+def equivalent_rule_paths(path):
+    """All historic and current paths of the same logical rule."""
+    family, domain, name = path_identity(path)
+    candidates = [str(PurePosixPath(path)), relocated_rule_path(path), old_nested_rule_path(path), legacy_rule_path(path)]
+    for _, _, folder in literature_folders(REPO_RULES, family, domain):
+        candidates.append("rules/" + (folder / name).relative_to(REPO_RULES).as_posix())
+    return list(dict.fromkeys(candidates))
 
 
 def legacy_rule_path(path):

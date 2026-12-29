@@ -203,7 +203,7 @@ Survey of construction methods and of the theory of minimal rules; cited in the 
 
 ### D. P. Laurie: Calculation of Gauss-Kronrod quadrature rules. Math. Comp. 66(219) (1997) 1133–1145. <https://doi.org/10.1090/S0025-5718-97-00861-2>
 
-Five-term recurrence algorithm for the Jacobi–Kronrod matrix of a $(2m+1)$-point Gauss–Kronrod rule; cited in `rules/literature/1d/gauss_kronrod_1964/` and implemented in `code/gauss_kronrod_rules.py` (used to cross-check the ball-arithmetic Stieltjes computation in `tests/test_gauss_kronrod.py`).
+Five-term recurrence algorithm for the Jacobi–Kronrod matrix of a $(2m+1)$-point Gauss–Kronrod rule; cited in `rules/literature/1d/interval/sym/gauss_kronrod_1964/` and implemented in `code/gauss_kronrod_rules.py` (used to cross-check the ball-arithmetic Stieltjes computation in `tests/test_gauss_kronrod.py`).
 
 > The Jacobi matrix of the (2n+1)-point Gauss-Kronrod quadrature rule for a given measure is calculated efficiently by a five-term recurrence relation. The algorithm uses only rational operations and is therefore also useful for obtaining the Jacobi-Kronrod matrix analytically. The nodes and weights can then be computed directly by standard software for Gaussian quadrature formulas.
 

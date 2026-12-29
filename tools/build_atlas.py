@@ -49,7 +49,7 @@ import boundary_check
 import pyramid
 from rule_io import unpack_rule, content_sha
 from rule_paths import (INTERVAL_FOLDERS, domain_directory, domain_directories,
-                        family_directory, family_directories, rule_files, relocated_rule_path, LITERATURE_HOMES, INTRINSIC_DIMENSION, ATLAS_FOLDERS)
+                        family_directory, family_directories, rule_files, rule_file, relocated_rule_path, LITERATURE_HOMES, INTRINSIC_DIMENSION, ATLAS_FOLDERS)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RULES = os.path.join(ROOT, "rules")
@@ -257,7 +257,7 @@ def stored_legendre():
     """{m: [nodes, weights]} of the stored Gauss-Legendre rules of the interval, only the nodes x >= 0 in descending
     order (the rules are symmetric).  The page builds the Gauss products of all domains from them."""
     out = {}
-    for path in glob.glob(os.path.join(domain_directory(RULES, "gauss_legendre", "interval"), "*.json")):
+    for path in glob.glob(os.path.join(domain_directory(RULES, "gauss_legendre", "interval"), "CA-*.json")):
         with open(path, encoding="utf8") as fh:
             # the middle node is stored as a tiny number such as 1e-187
             rows = [[0.0 if abs(x) < 1e-100 else x, w] for x, w in json.load(fh)["nodes"]]
@@ -299,7 +299,7 @@ def gauss_legendre_residual(r, path, raw):
 def load_newton_cotes():
     """Pack decimal tokens from ordinary rule files for the equidistant viewer."""
     table = {}
-    for path in sorted(glob.glob(os.path.join(domain_directory(RULES, "newton_cotes", "interval"), "*.json"))):
+    for path in sorted(glob.glob(os.path.join(domain_directory(RULES, "newton_cotes", "interval"), "CA-*.json"))):
         with open(path, encoding="utf8") as fh:
             data = json.load(fh, parse_float=str, parse_int=str)
         rows = data["nodes"]
@@ -419,7 +419,7 @@ def load_rules(fam, only=None):
             err("%s: unknown domain directory (allowed: %s)" % (rel(ddir), ", ".join(DOMAINS)))
             continue
         for fn in sorted(os.listdir(ddir)):
-            if not fn.endswith(".json"):
+            if not fn.endswith(".json") or fn == "family.json":
                 continue
             path = os.path.join(ddir, fn)
             do_check = only is None or os.path.abspath(path) in only
@@ -518,7 +518,7 @@ def load_all_rules(fams, only=None, jobs=None, require_proof=True, changed_only=
                 err("%s: unknown domain directory (allowed: %s)" % (rel(ddir), ", ".join(DOMAINS)))
                 continue
             for fn in sorted(os.listdir(ddir)):
-                if not fn.endswith(".json"):
+                if not fn.endswith(".json") or fn == "family.json":
                     continue
                 path = os.path.join(ddir, fn)
                 do_check = only is None or os.path.abspath(path) in only
@@ -889,7 +889,7 @@ def best_known(fams):
 def rule_url(r, lang="en"):
     """Link to the exact source JSON instead of generating a rule detail page."""
     ref = os.environ.get("GITHUB_SHA") or "main"
-    path = r.get("_path") or os.path.join(domain_directory(RULES, r["family"], r["domain"]), r["id"] + ".json")
+    path = r.get("_path") or str(rule_file(RULES, r["family"], r["domain"], r["id"] + ".json"))
     return "%s/blob/%s/%s" % (REPO_URL, urllib.parse.quote(ref, safe=""),
                             urllib.parse.quote(rel(path), safe="/"))
 
@@ -1102,7 +1102,8 @@ def payload(fams, texts, docs, stale_doc, lang, include_pts=True, pts_hashes=Non
             rules.setdefault(r["domain"], []).append(entry)
         out_f.append({k: f[k] for k in ("id", "tag", "role", "name", "short", "description", "references") if k in f} |
                      {"quality": f.get("quality"), "rules": rules,
-                      "folders": {d: rel(domain_directory(RULES, f["id"], d)) for d in rules}})
+                      "folders": {d: rel(domain_directory(RULES, f["id"], d)) for d in rules},
+                      "allFolders": {d: [rel(p) for dom, p in domain_directories(RULES, f["id"]) if dom == d] for d in rules}})
     pre = "" if lang == "en" else "../"
     links = {"repo": REPO_URL, "data": pre + "data/index.html",
              "zip": pre + "downloads/index.html"}
@@ -1195,6 +1196,13 @@ def render_404(fams):
     folders = {f["id"]: {d: rel(domain_directory(RULES, f["id"], d)).removeprefix("rules/")
                           for d in {r["domain"] for r in f["rules"]}}
                for f in fams}
+    by_id = {}
+    for family in fams:
+        for r in family["rules"]:
+            if "id" not in r:
+                continue
+            path = r.get("_path") or rule_file(RULES, family["id"], r["domain"], r["id"] + ".json")
+            by_id[r["id"]] = rel(path).removeprefix("rules/")
     for family in set(INTERVAL_FOLDERS) | set(LITERATURE_HOMES) | set(ATLAS_FOLDERS):
         folder_map = folders.setdefault(family, {})
         for domain in INTRINSIC_DIMENSION:
@@ -1209,10 +1217,13 @@ def render_404(fams):
         '(function(){\n'
         'var SRC=%s;\n'
         'var FOLDERS=%s;\n'
+        'var RULE_PATHS=%s;\n'
         'var nested=location.pathname.match(/^(?:\\/[^\\/]+)?\\/(?:(?:de|ru|zh)\\/)?rules\\/((?:literature\\/[1-4]d\\/[a-z0-9_]+|atlas\\/(?:sym|asym)\\/[A-Za-z0-9_]+|atlas\\/boundary_collocated)\\/(interval|triangle|square|tetra|cube|pyramid|sphere|ball|prism|disk|tesseract|pentatope))\\/(CA-[A-Za-z0-9-]+)\\.(?:html|json)$/);\n'
-        'if(nested&&Object.values(FOLDERS).some(function(f){return f[nested[2]]===nested[1];})){location.replace("https://github.com/jukzi/cubature_atlas/blob/main/rules/"+nested[1]+"/"+nested[3]+".json");return;}\n'
+        'var newer=location.pathname.match(/^(?:\\/[^\\/]+)?\\/(?:(?:de|ru|zh)\\/)?rules\\/(literature\\/[1-4]d\\/[a-z0-9_]+\\/(?:sym|asym)\\/[a-z0-9_]+)\\/(CA-[A-Za-z0-9-]+)\\.(?:html|json)$/);\n'
+        'if(newer&&RULE_PATHS[newer[2]]===newer[1]+"/"+newer[2]+".json"){location.replace("https://github.com/jukzi/cubature_atlas/blob/main/rules/"+RULE_PATHS[newer[2]]);return;}\n'
+        'if(nested){var target=RULE_PATHS[nested[3]];if(!target&&Object.values(FOLDERS).some(function(f){return f[nested[2]]===nested[1];}))target=nested[1]+"/"+nested[3]+".json";if(!target&&nested[1].startsWith("literature/")){var slug=nested[1].split("/")[2];var f=Object.values(FOLDERS).find(function(f){return f[nested[2]]&&f[nested[2]].endsWith("/"+slug);});if(f)target=f[nested[2]]+"/"+nested[3]+".json";}if(target){location.replace("https://github.com/jukzi/cubature_atlas/blob/main/rules/"+target);return;}}\n'
         'var old=location.pathname.match(/^\\/(?:[^\\/]+\\/)?(?:(?:de|ru|zh)\\/)?rules\\/([a-z0-9_]+)\\/(interval|triangle|square|tetra|cube|pyramid|sphere|ball|prism|disk|tesseract|pentatope)\\/(CA-[A-Za-z0-9-]+)\\.(?:html|json)$/);\n'
-        'if(old){var rev=old[1]==="fully_symmetric"?"9866147f5494dcb832a2e3290818e6aca39c4ee9":"main";var folder=(FOLDERS[old[1]]||{})[old[2]]||old[1]+"/"+old[2];location.replace("https://github.com/jukzi/cubature_atlas/blob/"+rev+"/rules/"+folder+"/"+old[3]+".json");return;}\n'
+        'if(old){var rev=old[1]==="fully_symmetric"?"9866147f5494dcb832a2e3290818e6aca39c4ee9":"main";var folder=(FOLDERS[old[1]]||{})[old[2]]||old[1]+"/"+old[2];var path=rev==="main"&&RULE_PATHS[old[3]]||folder+"/"+old[3]+".json";location.replace("https://github.com/jukzi/cubature_atlas/blob/"+rev+"/rules/"+path);return;}\n'
         'var m=location.pathname.match(/^(\\/(?:[^\\/]+\\/)?(?:pr-preview\\/pr-\\d+\\/)?)((?:de|ru|zh)\\/)?(interval|triangle|square|tetra|cube|pyramid|sphere|ball|prism|disk|tesseract|pentatope)(?:\\/([^\\/]+)(?:\\/(\\d+))?)?\\/?$/);\n'
         'if(!m)return;\n'
         'var base=m[1]+(m[2]||""),dom=m[3],sc=m[4],n=m[5];\n'
@@ -1225,7 +1236,7 @@ def render_404(fams):
         '</script></head><body><h1>404 – Page not found</h1>'
         '<p><a href="%s">Cubature Atlas (EN)</a> · <a href="%sde/">Cubature Atlas (DE)</a> · <a href="%sru/">Cubature Atlas (RU)</a> · <a href="%szh/">Cubature Atlas (ZH)</a></p>'
         '</body></html>\n'
-    ) % (RULE_CSS, src_js, json.dumps(folders,separators=(",",":"),sort_keys=True), BASE_URL, BASE_URL, BASE_URL, BASE_URL)
+    ) % (RULE_CSS, src_js, json.dumps(folders,separators=(",",":"),sort_keys=True), json.dumps(by_id,separators=(",",":"),sort_keys=True), BASE_URL, BASE_URL, BASE_URL, BASE_URL)
 
 
 def write_404(fams):

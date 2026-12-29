@@ -16,7 +16,7 @@ from build_atlas import moment_residual
 def load(family):
     rules = {}
     from rule_paths import domain_directory
-    for path in glob.glob(os.path.join(domain_directory(os.path.join(ROOT, "rules"), family, "interval"), "*.json")):
+    for path in glob.glob(os.path.join(domain_directory(os.path.join(ROOT, "rules"), family, "interval"), "CA-*.json")):
         with open(path, encoding="utf8") as fh:
             rule = json.load(fh)
         rules[rule["degree"]] = rule

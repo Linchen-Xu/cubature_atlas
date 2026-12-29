@@ -32,7 +32,7 @@ class PrismCompactTests(unittest.TestCase):
                                    J@d, rtol=1e-7, atol=1e-12)
 
     def test_compact_angular_extension_has_exact_orbit_count(self):
-        src = compact.load_rule(ROOT/"rules/literature/3d/diallo_worku_2026/prism/CA-W3-27-1080-PI-DW.json")
+        src = compact.load_rule(ROOT/"rules/literature/3d/prism/sym/diallo_worku_2026/CA-W3-27-1080-PI-DW.json")
         rows = old.orbits(src["nodes"], src["weights"])
         trial = compact.augment(rows, 1450, np.random.default_rng(42), "farthest")
         self.assertEqual(compact.count(trial), 1450)
@@ -54,7 +54,7 @@ class PrismCompactTests(unittest.TestCase):
                 for name in ("family.json", "check.py"):
                     shutil.copyfile(driver.family_directory(driver.RULES,family)/name,folder/name)
                 job = driver.Search(folder,"prism",29,opts,Path(d))
-                src = driver.RULES/"literature/3d/diallo_worku_2026/prism/CA-W3-27-1080-PI-DW.json"
+                src = driver.RULES/"literature/3d/prism/sym/diallo_worku_2026/CA-W3-27-1080-PI-DW.json"
                 with patch.object(driver.Search,"compatible_symmetric_incumbent"), \
                      patch.object(Path,"glob",return_value=[src]), patch.object(job,"run") as run:
                     if family == driver.PI:

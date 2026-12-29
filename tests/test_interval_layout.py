@@ -18,7 +18,7 @@ class IntervalLayout(unittest.TestCase):
     def test_all_interval_rules_are_discovered_and_proofs_match(self):
         rules = ROOT / "rules"
         families = dict(family_directories(rules))
-        paths = [p for p in rule_files(rules) if p.parent.name == "interval"]
+        paths = [p for p in rule_files(rules) if path_identity(p.relative_to(ROOT))[1] == "interval"]
         self.assertGreaterEqual(len(paths), 612)
         self.assertEqual(len(paths), len({p.name for p in paths}))
         self.assertEqual({path_identity(p.relative_to(ROOT))[0] for p in paths},
@@ -26,13 +26,32 @@ class IntervalLayout(unittest.TestCase):
         for family, slug in INTERVAL_FOLDERS.items():
             self.assertFalse((rules/family/"interval").exists())
             self.assertEqual(domain_directory(rules, family, "interval"),
-                             rules/"literature"/"1d"/slug/"interval")
+                             rules/"literature"/"1d"/"interval"/"sym"/slug)
             self.assertTrue((families[family]/"family.json").is_file())
         for path in paths:
             with self.subTest(path=path.name):
                 data = json.loads(path.read_text())
                 self.assertEqual(data["family"], path_identity(path.relative_to(ROOT))[0])
                 self.assertTrue(prep.has_matching_proof(path), path)
+
+    def test_symmetry_leaves_and_exact_copy_paths(self):
+        from rule_paths import domain_directories, equivalent_rule_paths
+        rules = ROOT / "rules"
+        paths = {p for p in rule_files(rules) if "literature" in p.parts}
+        self.assertEqual(paths, set((rules / "literature").glob("*d/*/*/*/CA-*.json")))
+        leaves = domain_directories(rules, "womersley_2018")
+        self.assertEqual({p.parent.name for _, p in leaves}, {"sym", "asym"})
+        # Published nonsymmetric variants retain their logical source ID.
+        path = "rules/literature/3d/tetra/asym/jaskowiec_sukumar_2020/CA-T3-01-1-PI-JN20.json"
+        self.assertEqual(path_identity(path)[0], "jaskowiec_sukumar_2020_nonsym")
+        # A multi-source polyhedral family retains unique IDs but is grouped by actual citation.
+        path = "rules/literature/2d/sphere/sym/mclaren_1963/CA-S2-02-4-PI-PHS.json"
+        self.assertEqual(path_identity(path)[0], "polyhedra_symmetric")
+        self.assertIn(path, equivalent_rule_paths("rules/literature/2d/polyhedra_symmetric/sphere/CA-S2-02-4-PI-PHS.json"))
+        for p in paths:
+            r = json.loads(p.read_text())
+            self.assertEqual(path_identity(p.relative_to(ROOT))[:2], (r["family"], r["domain"]))
+            self.assertTrue(prep.has_matching_proof(p))
 
     def test_removed_even_degree_equal_weight_rules_have_proven_replacements(self):
         folder = domain_directory(ROOT / "rules", "equal_weights", "interval")
@@ -53,18 +72,18 @@ class IntervalLayout(unittest.TestCase):
         for family in LITERATURE_HOMES:
             self.assertFalse((rules/family).exists())
             folder = families[family]
-            self.assertEqual(folder.parent.name, LITERATURE_HOMES[family])
+            self.assertIn(folder.relative_to(rules).parts[1], ("1d", "2d", "3d", "4d"))
             for domain, directory in domain_directories(rules, family):
-                self.assertEqual(directory.parent.parent.name, INTRINSIC_DIMENSION[domain])
+                self.assertEqual(directory.relative_to(rules).parts[1], INTRINSIC_DIMENSION[domain])
                 for path in directory.glob("CA-*.json"):
                     rel = path.relative_to(ROOT).as_posix()
                     self.assertEqual(path_identity(rel)[:2], (family, domain))
                     self.assertTrue(prep.has_matching_proof(path), rel)
-        self.assertEqual(domain_directory(rules, "womersley_2018", "sphere").parent.parent.name, "2d")
-        self.assertEqual(family_directory(rules, "diallo_worku_2026").parent.name, "2d")
-        self.assertEqual(domain_directory(rules, "diallo_worku_2026", "prism").parent.parent.name, "3d")
+        self.assertEqual(domain_directory(rules, "womersley_2018", "sphere").relative_to(rules).parts[1], "2d")
+        self.assertEqual(family_directory(rules, "diallo_worku_2026").relative_to(rules).parts[1], "2d")
+        self.assertEqual(domain_directory(rules, "diallo_worku_2026", "prism").relative_to(rules).parts[1], "3d")
         self.assertEqual(relocated_rule_path("rules/diallo_worku_2026/prism/CA-W3-05-16-PI-DW.json"),
-                         "rules/literature/3d/diallo_worku_2026/prism/CA-W3-05-16-PI-DW.json")
+                         "rules/literature/3d/prism/sym/diallo_worku_2026/CA-W3-05-16-PI-DW.json")
         with self.assertRaises(ValueError):
             path_identity("rules/literature/3d/womersley_2018/sphere/CA-S2-03-6-PI-WO.json")
 
@@ -99,11 +118,11 @@ class IntervalLayout(unittest.TestCase):
 
     def test_mixed_family_and_links(self):
         rules = ROOT/"rules"
-        self.assertEqual(family_directory(rules, "gauss_legendre"), rules/"literature"/"1d"/"gauss_legendre_1814")
+        self.assertEqual(family_directory(rules, "gauss_legendre"), rules/"literature"/"1d"/"interval"/"sym"/"gauss_legendre_1814")
         self.assertEqual(domain_directory(rules, "gauss_legendre", "triangle"),
-                         rules/"literature"/"2d"/"gauss_legendre_1814"/"triangle")
+                         rules/"literature"/"2d"/"triangle"/"sym"/"gauss_legendre_1814")
         old = "rules/gauss_kronrod/interval/CA-C1-05-3-PI-GK.json"
-        new = "rules/literature/1d/gauss_kronrod_1964/interval/CA-C1-05-3-PI-GK.json"
+        new = "rules/literature/1d/interval/sym/gauss_kronrod_1964/CA-C1-05-3-PI-GK.json"
         self.assertEqual(relocated_rule_path(old), new)
         self.assertEqual(path_identity(old), path_identity(new))
         self.assertEqual(prep.canonical_rule_path(new), new)
