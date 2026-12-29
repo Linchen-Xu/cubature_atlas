@@ -217,7 +217,7 @@ class PreparePrRulesTests(unittest.TestCase):
 
     def test_new_literature_is_prepared_without_changing_source_values(self):
         # Ephemeral test fixture, never an actual published rule.
-        path = Path(ROOT) / "rules/literature/2d/taylor_2008/triangle/CA-T2-01-1-PI-TA-z.json"
+        path = Path(ROOT) / "rules/literature/2d/triangle/asym/taylor_2008/CA-T2-01-1-PI-TA-z.json"
         sidecar = path.with_suffix(".proof")
         raw = ('{"id":"CA-T2-01-1-PI-TA-z","family":"taylor_2008",'
                '"domain":"triangle","dimension":2,"degree":1,"points":1,"quality":"PI",'
@@ -277,7 +277,7 @@ class PreparePrRulesTests(unittest.TestCase):
     def test_check_pending_cli_reports_true_until_proof_exists(self):
         import io
         from contextlib import redirect_stdout
-        rule_path = Path(ROOT) / "rules" / "literature" / "1d" / "equal_weights_1874" / "interval" / "CA-C1-01-1-PI-EQW-z.json"
+        rule_path = Path(ROOT) / "rules" / "literature" / "1d" / "interval" / "sym" / "equal_weights_1874" / "CA-C1-01-1-PI-EQW-z.json"
         proof_path = rule_path.with_suffix(".proof")
         rule = {
             "id": "CA-C1-01-1-PI-EQW-z",

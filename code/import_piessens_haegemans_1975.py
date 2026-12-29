@@ -12,7 +12,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "tools"))
-from rule_paths import domain_directory, family_directory
+from rule_paths import domain_directory, family_directory, rule_destination
 from rule_io import dumps_rule  # noqa: E402
 
 FAMILY = "piessens_haegemans_1975"
@@ -72,10 +72,10 @@ def main():
                 "author": "Piessens, Haegemans", "source": SOURCE % name, "status": "proven",
                 "nodes": [[x, y] for x, y, w in nodes], "weights": [w for x, y, w in nodes]}
         # the second square rule shares degree, count and quality with the first
-        d = str(domain_directory(os.path.join(root, "rules"), FAMILY, domain))
-        os.makedirs(d, exist_ok=True)
         rid = rule["id"] + ("-a" if name == "Table 2" else "")
         rule["id"] = rid
+        d = str(rule_destination(os.path.join(root, "rules"), rule))
+        os.makedirs(d, exist_ok=True)
         with open(os.path.join(d, rid + ".json"), "w", encoding="utf-8", newline="\n") as fh:
             fh.write(dumps_rule(rule).rstrip("\n") + "\n")
         print(rid, n, "sum w =", sum(w for x, y, w in nodes))

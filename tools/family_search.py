@@ -23,7 +23,7 @@ from scipy.spatial import cKDTree
 import build_atlas as atlas
 import family_checks
 from rule_io import load_rule, write_rule
-from rule_paths import family_directory, family_directories, domain_directory, domain_rule_files, INTERVAL_IDS, ATLAS_IDS, ATLAS_FOLDERS
+from rule_paths import family_directory, family_directories, domain_directory, domain_directories, domain_rule_files, path_identity, INTERVAL_IDS, ATLAS_IDS, ATLAS_FOLDERS
 
 ROOT = Path(__file__).resolve().parents[1]
 RULES = ROOT / "rules"
@@ -81,7 +81,12 @@ def catalog_directory(folder, domain):
 def catalog(folder, domain):
     """Read counts from canonical names without loading large coordinate arrays."""
     rows = []
-    for path in sorted(catalog_directory(folder, domain).glob("CA-*.json")):
+    if folder.is_relative_to(RULES):
+        paths = {p for dom, leaf in domain_directories(RULES, logical_family(folder)) if dom == domain
+                 for p in leaf.glob("CA-*.json")}
+    else:
+        paths = set(catalog_directory(folder, domain).glob("CA-*.json"))
+    for path in sorted(paths):
         m = atlas.ID_RE.fullmatch(path.stem)
         if m and m[1] == atlas.SYM[domain]:
             rows.append(Entry(path, int(m[2]), int(m[3]), m[4]))
@@ -891,7 +896,7 @@ class Search:
             return [], []
         candidates=[]
         for path in domain_rule_files(RULES, self.dom, f"CA-{atlas.SYM[self.dom]}-*-*.json"):
-            if path.parent.parent == self.folder:
+            if path_identity("rules/" + path.relative_to(RULES).as_posix())[0] == self.family:
                 continue
             m=atlas.ID_RE.fullmatch(path.stem)
             if not m or m[1]!=atlas.SYM[self.dom] or m[4] not in order:
@@ -1165,7 +1170,7 @@ class Search:
             if not is_proven_and_ready(row.path):
                 continue
             raw = row.path.read_text(encoding="utf8")
-            family = logical_family(row.path.parent.parent)
+            family = path_identity("rules/" + row.path.relative_to(RULES).as_posix())[0]
             if (source.get("id"), source.get("family"), source.get("domain"),
                     source.get("degree"), source.get("quality"), source.get("points")) != (
                     row.path.stem, family, self.dom, row.degree, "PI", row.count):

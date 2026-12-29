@@ -71,7 +71,7 @@ def main():
         raise RuntimeError('invalid reduced candidate')
     tag = 'MSYM' if args.family=='minimal_fully_symmetric' else 'MPC'
     rid = f'CA-T4-{d:02d}-{n}-PI-{tag}'
-    source_path = 'rules/literature/4d/chuluunbaatar_2022/pentatope/CA-T4-15-781-PI-CH.json'
+    source_path = 'rules/literature/4d/pentatope/sym/chuluunbaatar_2022/CA-T4-15-781-PI-CH.json'
     rule = dict(id=rid,family=args.family,domain='pentatope',dimension=4,
         degree=d,points=n,quality='PI',symmetry='full',origin='found',
         status='proposed',author='OpenAI (AI-assisted)',

@@ -31,7 +31,7 @@ Everything needed to add rules, run the checks and the proofs, and work on the w
 
 ## Rule families
 
-A family has one metadata/checker directory, located via `tools/rule_paths.py`. Atlas-generated families live under `rules/atlas/{sym,asym}/`; published rules are grouped by intrinsic dimension under `rules/literature/`. The family name, including its translation, is stored in the directory's `family.json`, and a `rules/<family>/README.md` documents the family's goal, role, quality and symmetry constraints, origin (citation or search methodology), and how to generate, reproduce, or import its rules.
+A family has one metadata/checker directory, located via `tools/rule_paths.py`. Atlas-generated families live under `rules/atlas/{sym,asym}/`; published rules use `rules/literature/<intrinsic dimension>/<domain>/<sym|asym>/<source_year>/`. The finite Atlas full-symmetry convention (D2 for the disk) separates mixed publications; explicitly symmetric/asymmetric publications retain their classification. One logical family can span multiple publication leaves, so use `domain_directories` for reads and `rule_destination` for imports. The family name, including its translation, is stored in the directory's `family.json`, and a `rules/<family>/README.md` documents the family's goal, role, quality and symmetry constraints, origin (citation or search methodology), and how to generate, reproduce, or import its rules.
 
 | Directory | Role | Content |
 |---|---|---|
@@ -277,7 +277,7 @@ checker can verify its tag, domain, degree, quality and point count.
 
 ```sh
 python rules/atlas/asym/equal_weights/check.py
-python rules/atlas/asym/equal_weights/check.py rules/literature/1d/equal_weights_1874/interval/CA-C1-03-2-PI-EQW.json
+python rules/atlas/asym/equal_weights/check.py rules/literature/1d/interval/sym/equal_weights_1874/CA-C1-03-2-PI-EQW.json
 python tools/check_families.py --base origin/main
 python tools/check_families.py
 ```
