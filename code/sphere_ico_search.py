@@ -151,17 +151,23 @@ class Problem:
         return Y, np.where(part == 0, yt.real, yt.imag), np.where(part == 0, yp.real, yp.imag), th, ph
 
     def select_rows(self, v, K, extra=2.0):
-        """Choose rows (pivoted QR of the Jacobian) that span the invariant equations."""
+        """Choose rows (pivoted QR of the Jacobian) that span the invariant equations.  For the octahedral group only
+        the orders m divisible by 4 can be invariant (turn by 90 degrees about z); the candidates are restricted to them."""
         from scipy.linalg import qr
-        self.sel = None
-        self.neq = (self.n + 1) ** 2
+        if len(self.G) == 24:
+            cand = [i for i, (l, m, part) in enumerate(self.rows_all) if m % 4 == 0]
+        else:
+            cand = list(range(len(self.rows_all)))
+        self.sel_idx = cand
+        self.sel = [self.rows_all[i] for i in cand]
+        self.neq = len(self.sel)
         F, J = self.eval(v, K, True)
         Q, R, piv = qr(J.T, mode="economic", pivoting=True)
         d = np.abs(np.diag(R))
         rank = int((d > 1e-10 * d[0]).sum())
         keep = sorted(piv[:min(len(piv), int(math.ceil(rank * extra)) + 5)])
-        self.sel_idx = list(keep)
-        self.sel = [self.rows_all[i] for i in keep]
+        self.sel_idx = [cand[i] for i in keep]
+        self.sel = [self.rows_all[i] for i in self.sel_idx]
         self.neq = len(self.sel)
         return rank
 
@@ -187,6 +193,31 @@ class Problem:
         return np.einsum("gij,kj->kgi", self.G, x)
 
     def eval(self, v, K, jac):
+        if self.sel is not None and len(self.sel) * K * len(self.G) > 3e7:
+            return self.eval_chunked(v, K, jac)
+        return self.eval_block(v, K, jac)
+
+    def eval_chunked(self, v, K, jac):
+        full = self.sel
+        step = max(50, int(2e7 // (K * len(self.G))))
+        Fs, Js = [], []
+        try:
+            for a in range(0, len(full), step):
+                self.sel = full[a:a + step]
+                self.neq = len(self.sel)
+                out = self.eval_block(v, K, jac)
+                if jac:
+                    Fs.append(out[0])
+                    Js.append(out[1])
+                else:
+                    Fs.append(out)
+        finally:
+            self.sel = full
+            self.neq = len(full)
+        F = np.concatenate(Fs)
+        return (F, np.vstack(Js)) if jac else F
+
+    def eval_block(self, v, K, jac):
         w, t, p, ws = self.unpack(v, K)
         ng = len(self.G)
         imgs = self.images(t, p)
@@ -194,12 +225,16 @@ class Problem:
         Yk = Y.reshape(self.neq, K, ng)
         Ysum = Yk.sum(axis=2)
         F = Ysum @ w
+        if self.sel is not None and self.sel[0] == (0, 0, 0):
+            pass
         sp = []
         for s, wsk in zip(self.special, ws):
             c = self.harm(s, False)[0].sum(axis=1)
             F = F + c * wsk
             sp.append(c)
-        F[0] -= math.sqrt(4 * math.pi)
+        for j, row in enumerate(self.sel if self.sel is not None else [(0, 0, 0)]):
+            if row == (0, 0, 0):
+                F[j] -= math.sqrt(4 * math.pi)
         if not jac:
             return F
         et = np.stack([np.cos(t) * np.cos(p), np.cos(t) * np.sin(p), -np.sin(t)], axis=1)
@@ -259,29 +294,30 @@ class Problem:
 
 
 def spread_start(pr, K, iters=300):
-    """K orbit representatives spread by minimising the Riesz energy sum |x - y|^-2 of the union of their orbits."""
+    """K orbit representatives spread by minimising the Riesz energy sum |x - y|^-2 of the union of their orbits
+    (pairs closer than three times the mean spacing, found with a k-d tree)."""
+    from scipy.spatial import cKDTree
     ng = len(pr.G)
     i = np.arange(K) + 0.5
     z = 1 - 2 * i / K
     ph = math.pi * (1 + 5 ** 0.5) * i
     r = np.sqrt(1 - z * z)
     v0 = np.stack([r * np.cos(ph), r * np.sin(ph), z], axis=1)
+    cutoff = 3.0 * math.sqrt(4 * math.pi / (K * ng))
 
     def energy(flat):
         v = flat.reshape(K, 3)
         nr = np.linalg.norm(v, axis=1)
         x = v / nr[:, None]
         pts = np.einsum("gij,kj->kgi", pr.G, x).reshape(-1, 3)
-        e = 0.0
+        pairs = cKDTree(pts).query_pairs(cutoff, output_type="ndarray")
+        d = pts[pairs[:, 0]] - pts[pairs[:, 1]]
+        inv = 1.0 / (d ** 2).sum(axis=1)
+        e = inv.sum()
+        f = (-2.0 * inv ** 2)[:, None] * d
         grad = np.zeros_like(pts)
-        for a in range(0, len(pts), 600):
-            d = pts[a:a + 600, None, :] - pts[None, :, :]
-            d2 = (d ** 2).sum(axis=2)
-            idx = np.arange(a, min(a + 600, len(pts)))
-            d2[np.arange(len(idx)), idx] = np.inf
-            inv = 1.0 / d2
-            e += 0.5 * inv.sum()
-            grad[a:a + 600] += (-2.0 * inv ** 2)[:, :, None].__mul__(d).sum(axis=1)
+        np.add.at(grad, pairs[:, 0], f)
+        np.add.at(grad, pairs[:, 1], -f)
         gr = np.einsum("gji,kgj->ki", pr.G, grad.reshape(K, ng, 3))      # sum_g g^T grad
         gr = (gr - (gr * x).sum(axis=1)[:, None] * x) / nr[:, None]
         return e, gr.ravel()
@@ -347,6 +383,7 @@ def main():
     ap.add_argument("--degree", type=int, required=True)
     ap.add_argument("--orbits", type=int, required=True, help="generic orbits at the start (about 1.05 x expected)")
     ap.add_argument("--group", choices=["I", "O"], default="I", help="icosahedral (60) or octahedral (24) rotation group")
+    ap.add_argument("--energy-iters", type=int, default=300, help="L-BFGS iterations of the Riesz-energy start")
     ap.add_argument("--checkpoint", type=Path)
     ap.add_argument("--rule-dir", type=Path)
     a = ap.parse_args()
@@ -359,7 +396,7 @@ def main():
         pr.special = pr.special[len(pr.special) - nsp:] if nsp < 3 else pr.special
         log("resumed: %d orbits" % K)
     else:
-        t, p = spread_start(pr, a.orbits)
+        t, p = spread_start(pr, a.orbits, iters=a.energy_iters)
         K = len(t)
         n0 = K * len(pr.G) + sum(len(x) for x in pr.special)
         v = np.concatenate([np.full(K, 4 * math.pi / n0), t, p, np.full(3, 4 * math.pi / n0)])
