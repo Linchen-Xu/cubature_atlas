@@ -26,6 +26,7 @@ DOMAIN_LABEL = {
     "ball": "Ball",
     "prism": "Prism",
     "disk": "Disk",
+    "torus": "Torus",
     "tesseract": "Tesseract",
     "pentatope": "Pentatope",
     "sphere3": "Hypersphere",

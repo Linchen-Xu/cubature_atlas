@@ -10,8 +10,8 @@ from atlas_kernels import compiled, legendre as legendre_tables
 from itertools import product
 from scipy.optimize import least_squares
 
-DIM = {"interval": 1, "square": 2, "cube": 3, "triangle": 2, "tetra": 3, "pyramid": 3, "sphere": 3, "ball": 3, "prism": 3, "disk": 2, "tesseract": 4, "pentatope": 4, "hyperball": 4, "sphere3": 4}
-VOL = {"interval": 2.0, "square": 4.0, "cube": 8.0, "triangle": 0.5, "tetra": 1 / 6, "pyramid": 4 / 3, "sphere": 4 * np.pi, "ball": 4 * np.pi / 3, "prism": 1.0, "disk": np.pi, "tesseract": 16.0, "pentatope": 1 / 24, "hyperball": np.pi**2 / 2, "sphere3": 2 * np.pi**2}
+DIM = {"interval": 1, "square": 2, "cube": 3, "triangle": 2, "tetra": 3, "pyramid": 3, "sphere": 3, "ball": 3, "prism": 3, "disk": 2, "torus": 3, "tesseract": 4, "pentatope": 4, "hyperball": 4, "sphere3": 4}
+VOL = {"interval": 2.0, "square": 4.0, "cube": 8.0, "triangle": 0.5, "tetra": 1 / 6, "pyramid": 4 / 3, "sphere": 4 * np.pi, "ball": 4 * np.pi / 3, "prism": 1.0, "disk": np.pi, "torus": 8 * np.pi ** 2, "tesseract": 16.0, "pentatope": 1 / 24, "hyperball": np.pi**2 / 2, "sphere3": 2 * np.pi**2}
 BOX = ("interval", "square", "cube", "tesseract")
 
 
@@ -431,6 +431,8 @@ def margin(name, X):
     """Distance of the points to the domain boundary (negative = outside)."""
     if name in ("hyperball", "ball", "disk"):
         return 1 - np.linalg.norm(X, axis=1).max()
+    if name == "torus":
+        return -np.abs(np.sqrt((np.hypot(X[:, 0], X[:, 1]) - 2.0) ** 2 + X[:, 2] ** 2) - 1.0).max()
     if name in ("sphere3", "sphere"):
         return -np.abs(np.linalg.norm(X, axis=1)-1).max()
     if name in BOX:
