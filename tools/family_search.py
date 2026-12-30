@@ -45,6 +45,7 @@ FIXED = ()
 DISABLED = ("gauss_legendre", "gauss_lobatto", "clenshaw_curtis", "newton_cotes", "polyquad_wv")
 DOMAINS = {
     **{f: BASIC + FOUR_D for f in BOUNDARY},
+    BOUNDARY[0]: BASIC + FOUR_D + ("pyramid",),
     "minimal_fully_symmetric": SOLIDS + ("disk",) + FOUR_D,
     **{f: () for f in DISABLED},
     "equal_weights": ALL,
@@ -815,7 +816,7 @@ class Search:
             for path in dest.glob("disk_*.json"):
                 disk = json.loads(path.read_text())
                 self.fitted(np.asarray(disk["nodes"]), np.asarray(disk["weights"]), "Dihedral disk orbit search.")
-        advanced = script in ("interpolatory_search.py", "collocated_4d.py", "ball_equal_free_search.py", "ball_equal_warm_thin.py", "ball_equal_gap_search.py", "ball_harmonic_search.py", "ball_lambert_pair_search.py", "sphere_grid_search.py", "disk_lambert_search.py", "prism_compact_extend.py", "prism_compact_fade.py", "tesseract_search.py", "pentatope_orbit_search.py", "four_d_warm_search.py")
+        advanced = script in ("pyramid_sbp.py", "interpolatory_search.py", "collocated_4d.py", "ball_equal_free_search.py", "ball_equal_warm_thin.py", "ball_equal_gap_search.py", "ball_harmonic_search.py", "ball_lambert_pair_search.py", "sphere_grid_search.py", "disk_lambert_search.py", "prism_compact_extend.py", "prism_compact_fade.py", "tesseract_search.py", "pentatope_orbit_search.py", "four_d_warm_search.py")
         for path in sorted(work.rglob("CA-*.json")):
             if advanced:
                 r = load_rule(path)
@@ -1847,6 +1848,10 @@ class Search:
             self.four_dimensional()
         elif self.family in FIXED:
             self.formula()
+        elif self.family == BOUNDARY[0] and self.dom == "pyramid":
+            self.boundary_cap = self.recursive_boundary_cap()
+            self.run("pyramid_sbp.py", "--degree", self.n, "--seed", self.args.seed,
+                     "--tries", self.args.tries, "--seconds", max(1,self.args.timeout-5))
         elif self.family in BOUNDARY:
             mode = "recursive" if self.family == BOUNDARY[1] else "base"
             budget = getattr(self.args, "timeout", 180)
