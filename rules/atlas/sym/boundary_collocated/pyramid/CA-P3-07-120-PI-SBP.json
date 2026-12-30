@@ -6,7 +6,7 @@
  "degree": 7,
  "points": 120,
  "quality": "PI",
- "status": "proposed",
+ "status": "proven",
  "symmetry": "full",
  "origin": "found",
  "author": "Cubature Atlas numerical search",
@@ -133,5 +133,6 @@
   [-0.0, -0.0, 0.5, 0.005116428732417428],
   [-0.0, -0.0, 0.7344243967353571, 0.01926386498514577],
   [-0.0, -0.0, 0.9151119481392835, 0.004227762476771102]
- ]
+ ],
+ "interpolation": {"degree": 6, "condition": 10.081603803898673}
 }
