@@ -2,7 +2,8 @@
 
 Read repository-relative rule paths from stdin. Write one path per line to
 --general-list and --copy-list (the original gauss_legendre family is omitted:
-it is checked separately by verify_gauss_rules.py). The comparison commit
+it is checked separately by verify_gauss_rules.py; use --original-list to
+write the selected originals). The comparison commit
 must be the trusted base of a PR, or HEAD on a trusted manual run.
 """
 import argparse
@@ -28,13 +29,15 @@ def marked_paths():
     return set(out.stdout.decode("utf8").split("\0"))
 
 
-def partition(paths, base):
+def partition(paths, base, *, originals=None):
     """Return general paths and exact Gauss copies, rejecting invalid declarations."""
     marked = marked_paths()
     general, copies = [], []
     for path in paths:
         path = canonical_rule_path(path)
         if path_identity(path)[0] == FAMILY:
+            if originals is not None:
+                originals.append(path)
             continue
         if path in marked:
             target = Path(ROOT) / path
@@ -59,13 +62,18 @@ def main():
     ap.add_argument("--base", required=True, help="trusted comparison commit")
     ap.add_argument("--general-list", required=True)
     ap.add_argument("--copy-list", required=True)
+    ap.add_argument("--original-list", help="selected original Gauss rules")
     args = ap.parse_args()
     paths = [line.rstrip("\n") for line in sys.stdin if line.strip()]
-    general, copies = partition(paths, args.base)
+    originals = []
+    general, copies = partition(paths, args.base, originals=originals)
     # Write only after successful validation of all selected declarations.
     write_paths(args.general_list, general)
     write_paths(args.copy_list, copies)
-    print("Selected %d ordinary rules and %d validated Gauss copies" % (len(general), len(copies)))
+    if args.original_list:
+        write_paths(args.original_list, originals)
+    print("Selected %d ordinary rules, %d validated Gauss copies and %d Gauss originals"
+          % (len(general), len(copies), len(originals)))
 
 
 if __name__ == "__main__":

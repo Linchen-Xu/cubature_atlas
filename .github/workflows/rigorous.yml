@@ -25,6 +25,7 @@ on:
       - "tools/verify_gauss_rules.py"
       - "tools/gauss_proof.py"
       - "tools/partition_proof_rules.py"
+      - "tools/sample_proof_rules.py"
       - ".github/workflows/rigorous.yml"
   workflow_dispatch:
 
@@ -103,7 +104,7 @@ jobs:
             echo "has_updates=false" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@v6
-        if: always()
+        if: always() && hashFiles('interval_proofs.json') != ''
         with:
           name: interval-proofs
           path: interval_proofs.json
@@ -113,13 +114,17 @@ jobs:
           name: pr-updates
           path: pr-updates.tgz
 
-  # Pull request that changes the checker: a single job with a random sample of at most 200 rules of degree < 50
-  # (instead of all rules, which takes too long); the rules changed by the pull request are checked by the job proofs.
-  proofs-sample:
+  # Pull request that changes the checker: one reproducible random sample of at most 200 rules of degree < 50
+  # (instead of all rules), divided into disjoint shards. Changed rules are checked by the job proofs.
+  proofs-sample-shard:
     needs: plan
     if: needs.plan.outputs.full == 'true' && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
     permissions:
       contents: read
     steps:
@@ -138,20 +143,21 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-pip-3.12-
       - run: python -m pip install -r requirements-search.txt
-      - name: Random sample of at most 200 rules of degree < 50
+      - name: One shard of the 200-rule sample
         run: |
           # file name CA-<domain>-<degree>-<nodes>-...; Gauss product rules have their own proof
           git ls-files ':(glob)rules/*/*/CA-*.json' ':(glob)rules/literature/*d/*/*/CA-*.json' ':(glob)rules/literature/*d/*/*/*/CA-*.json' ':(glob)rules/atlas/*/*/CA-*.json' ':(glob)rules/atlas/*/*/*/CA-*.json' \
-            | awk -F/ '{n=split($NF,a,"-"); if (a[3]+0 < 50) print}' | shuf -n 200 > sample.txt
+            | python tools/sample_proof_rules.py --seed "$GITHUB_SHA" --shard "${{ matrix.shard }}/4" > sample.txt
           wc -l sample.txt
-          python tools/partition_proof_rules.py --base HEAD^1 --general-list general.txt --copy-list gauss-copies.txt < sample.txt
+          python tools/partition_proof_rules.py --base HEAD^1 --general-list general.txt --copy-list gauss-copies.txt --original-list gauss-originals.txt < sample.txt
           if [ -s general.txt ]; then
             mapfile -t general < general.txt
             python tools/verify_rigorous.py --jobs 0 --fail-fast --report interval_proofs.json --summary "$GITHUB_STEP_SUMMARY" "${general[@]}"
           fi
-          # The partitioner omits Gauss originals. An empty argument list would verify all of them.
-          mapfile -t gauss < <(awk -F/ '$2 == "gauss_legendre" || $4 == "gauss_legendre_1814"' sample.txt)
-          if (( ${#gauss[@]} )); then
+          # The partitioner uses canonical path identities (including nested
+          # literature paths). An empty argument list would verify all rules.
+          if [ -s gauss-originals.txt ]; then
+            mapfile -t gauss < gauss-originals.txt
             python tools/verify_gauss_rules.py --strict --jobs 0 "${gauss[@]}"
           fi
           if [ -s gauss-copies.txt ]; then
@@ -159,10 +165,23 @@ jobs:
             python tools/verify_gauss_rules.py --strict --jobs 0 --exact-copies-base HEAD^1 "${copies[@]}"
           fi
       - uses: actions/upload-artifact@v6
-        if: always()
+        if: always() && hashFiles('interval_proofs.json') != ''
         with:
-          name: interval-proofs
+          name: interval-proofs-sample-${{ matrix.shard }}
           path: interval_proofs.json
+
+  # Keep the existing aggregate check name for branch protection. Never
+  # report success if an individual sample shard failed or was cancelled.
+  proofs-sample:
+    needs: [plan, proofs-sample-shard]
+    if: always() && needs.plan.outputs.full == 'true' && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Check all sample shards passed
+        env:
+          RESULT: ${{ needs.proofs-sample-shard.result }}
+        run: test "$RESULT" = success
 
   # All rules (manual run only), split over 8 shards (every 8th rule of the list sorted by size, tools/verify_rigorous.py --shard).
   proofs-all:
