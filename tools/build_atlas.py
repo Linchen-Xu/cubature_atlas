@@ -49,7 +49,7 @@ import boundary_check
 import pyramid
 from rule_io import unpack_rule, content_sha
 from rule_paths import (INTERVAL_FOLDERS, domain_directory, domain_directories,
-                        family_directory, family_directories, rule_files, rule_file, relocated_rule_path, LITERATURE_HOMES, INTRINSIC_DIMENSION, ATLAS_FOLDERS)
+                        family_directory, family_directories, rule_files, rule_file, relocated_rule_path, legacy_redirect_folders, LITERATURE_HOMES, INTRINSIC_DIMENSION, ATLAS_FOLDERS)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RULES = os.path.join(ROOT, "rules")
@@ -780,7 +780,7 @@ def theoretical_weight_deviation(dom, X, W):
     prod sqrt(1 - x^2) on interval, square, cube and tesseract, sqrt(prod lambda) on triangle, tetrahedron and pentatope,
     sqrt(z ((1-z)^2 - x^2) ((1-z)^2 - y^2)) on the pyramid)."""
     if dom in ("sphere", "ball", "shell", "torus", "cylinder", "cone", "sphere3", "hyperball"):
-        # The atlas uses uniform density on both spherical domains.
+        # The atlas uses uniform density on these round domains.
         rho = np.ones(len(X))
     elif dom == "disk":
         # The polar area element contributes a factor r.
@@ -1417,12 +1417,9 @@ def render_404(fams):
             path = r.get("_path") or rule_file(RULES, family["id"], r["domain"], r["id"] + ".json")
             by_id[r["id"]] = rel(path).removeprefix("rules/")
     for family in set(INTERVAL_FOLDERS) | set(LITERATURE_HOMES) | set(ATLAS_FOLDERS):
-        folder_map = folders.setdefault(family, {})
-        for domain in INTRINSIC_DIMENSION:
-            old = f"rules/{family}/{domain}/CA-legacy.json"
-            moved = relocated_rule_path(old)
-            if moved != old:
-                folder_map.setdefault(domain, moved.removeprefix("rules/").rsplit("/", 1)[0])
+        folders.setdefault(family, {})
+    for family, domain, folder in legacy_redirect_folders():
+        folders[family].setdefault(domain, folder)
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'

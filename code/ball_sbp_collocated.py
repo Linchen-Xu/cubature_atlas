@@ -1,6 +1,6 @@
 """Boundary-collocated rules of the family boundary_collocated on the unit ball, fully octahedral (O_h).
 
-The nodes on the sphere r = 1 are a Lebedev rule of degree >= n at fixed positions, so the boundary criterion holds by
+The nodes on the sphere r = 1 are a positive Lebedev rule of degree >= n at fixed positions, so the boundary criterion holds by
 construction; their volume weights are free.  Interior orbits (radius r = sin(s), direction from angles) and all orbit weights
 are fitted by Levenberg-Marquardt (no step reduces a weight below 0.3 times its value, so weights stay positive) to the invariant moments: symmetrised products P_2i(x) P_2j(y) P_2k(z),
 i >= j >= k, i + j + k <= n // 2.  Orbit structures with unknowns >= equations are tried from few to many nodes, or (--eliminate, higher degrees) a
@@ -94,9 +94,10 @@ def boundary_orbits(n):
         if d >= n:
             try:
                 x, w = lebedev_rule(d)
-                break
             except (ValueError, NotImplementedError):
                 continue
+            if w.min() > 0:      # the facet criterion needs positive weights (degree 13 has a negative one)
+                break
     key = -np.sort(-np.abs(x.T), axis=1)
     _, first, count = np.unique(np.round(key, 10), axis=0, return_index=True, return_counts=True)
     pts = key[first]

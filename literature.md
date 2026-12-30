@@ -195,6 +195,18 @@ Early symmetric triangle collection. Distinct published weighted node sets are i
 
 Fully symmetric tetrahedral formulas of moderate degree, including positive and signed rules. Distinct numerical tables are reproduced from the licensed Burkardt transcription.
 
+### G. G. Rasputin: Construction of cubature formulas containing preassigned nodes. Izv. Vyssh. Uchebn. Zaved. Mat. (1986), no. 11, 44–51; Soviet Math. (Iz. VUZ) 30(11), 58–67. <https://www.mathnet.ru/eng/ivm7652>
+
+Minimal degree-six disk rule with prescribed nodes and a degree-two simplex construction using reproducing kernels. Tables 1–2 and formula (5.5) define the corresponding literature family.
+
+> The paper studies cubature with prescribed nodes, conditions for exactness, evaluation of weights, and reproducing-kernel constructions.
+
+### J. W. Wissmann, T. Becker: Partially Symmetric Cubature Formulas for Even Degrees of Exactness. SIAM J. Numer. Anal. 23 (1986), 676–685. <https://doi.org/10.1137/0723043>
+
+The family `wissmann_becker_1986` contains the partially symmetric square rules for even degrees.
+
+> Summary: Additional symmetry assumptions reduce the moment equations and allow numerical construction of cubature rules of even degree for several planar regions.
+
 ### D. H. Ackley: A Connectionist Machine for Genetic Hillclimbing. Kluwer Academic Publishers (1987). <https://doi.org/10.1007/978-1-4613-1997-9>
 
 Original book reference for the Ackley benchmark function used in the documentation.
@@ -211,6 +223,12 @@ Cited by the non-symmetric polyhedral sphere literature family for the published
 
 > Summary in our own words: The paper presents constructions of spherical designs, including a continuous family of 12-point spherical 4-designs and exact 16-point spherical 5-designs, with algebraic descriptions of their point sets.
 
+### S. B. Stoyanova: Cubature formulae of the fifteenth degree of accuracy for a hypersphere. Comput. Math. Math. Phys. 32(12) (1992) 1675–1683. <https://www.mathnet.ru/eng/zvmmf2787>
+
+Equation (9) is evaluated algebraically for S² and S³ by `code/import_stoyanova_1992.py`, yielding signed 15th-degree formulas with exact normalized moment identities. The decimal tables are not transcribed.
+
+> No abstract available
+
 ### R. Cools, K. Kim: A survey of known and new cubature formulas for the unit disk. Korean J. Comput. Appl. Math. 7(3) (2000) 477–485. <https://doi.org/10.1007/BF03012263>
 
 Disk rules of degree 17 (57 points), 19 (69 points) and 21 (88 points), stored in the family `cools_kim_2000`, made by `code/import_cools_kim_2000.py`.
@@ -223,11 +241,23 @@ Compilation of known rules; cited in the documentation.
 
 Summary in our own words, the publisher's abstract is not reproduced: a bibliography of references to cubature rules that appeared after Stroud's book (1971), for the standard regions n-cube, n-simplex, n-sphere and the whole space.
 
+### A. S. Popov: Cubature formulae for a sphere invariant under cyclic rotation groups. Russ. J. Numer. Anal. Math. Modelling 9(6) (1994), 535–546. <https://doi.org/10.1515/rnam.1994.9.6.535>
+
+The degree-four and degree-six polar square-antiprism formulas are evaluated from the exact formulas reproduced by Gorbachev (2026, p. 2) in `code/import_popov_1994.py`.
+
+> No abstract available.
+
 ### R. H. Hardin, N. J. A. Sloane: McLaren’s improved snub cube and other new spherical designs in three dimensions. Discrete Comput. Geom. 15(4) (1996) 429–441. <https://doi.org/10.1007/BF02711518>
 
 Cited by the polyhedral sphere literature families for spherical designs derived from snub solids and their compounds.
 
 > Summary in our own words: The paper presents analytically constructed and numerically computed spherical designs in three dimensions. It relates McLaren's 24-node degree-seven construction to a deformation of the snub cube, gives further examples of designs at higher degrees, and discusses conjectures about possible sizes of such designs.
+
+### S. B. Stoyanova: A cubature formula of the ninth degree of accuracy for a hypercube. Comput. Math. Math. Phys. 37(9) (1997), 1007–1011. <https://www.mathnet.ru/eng/zvmmf2016>
+
+The explicit degree-nine formulas (5)–(16) and parameter choices of Tables 1–2 are included in the literature family for the cube and tesseract.
+
+> Cubature formulas of degree nine invariant under signed coordinate permutations are constructed for the hypercube.
 
 ### R. Cools: Constructing cubature formulae: the science behind the art. Acta Numerica 6 (1997) 1–54. <https://doi.org/10.1017/S0962492900002701>
 
@@ -271,11 +301,23 @@ The published four-dimensional spherical designs are included in the literature 
 
 > No abstract available
 
+### M. V. Noskov, I. M. Fedotova: On invariant cubature formulas for a torus in R³. Zh. Vychisl. Mat. Mat. Fiz. 43(9) (2003), 1323–1329. <https://www.mathnet.ru/eng/zvmmf960>
+
+The explicit degree-five and degree-seven formulas of Examples 1 and 2 are evaluated for the atlas torus.
+
+> The article constructs invariant cubature rules of degrees 5, 7, 9, 11 and 13 on the torus and tabulates coefficients.
+
 ### A. Hinrichs, E. Novak: Cubature formulas for symmetric measures in higher dimensions with few points. arXiv:math/0509101 (2005). <https://arxiv.org/abs/math/0509101>
 
 Section 2 gives Möller's lower bound for centrally symmetric weights in explicit form; cited in the documentation.
 
 > We study cubature formulas for d-dimensional integrals with an arbitrary symmetric weight function of tensor product form. We present a construction that yields a high polynomial exactness: for fixed degree l=5 or l=7 and large dimension, the number of knots is only slightly larger than the lower bound of Möller and much smaller compared to the known constructions. We also show, for any odd degree l=2k+1, that the minimal number of points is almost independent of the weight function. This is also true for the integration over the (Euclidean) sphere.
+
+### C. Easwaran, L. Fialkow, S. Petrović: Can a minimal degree 6 cubature rule for the disk have all points inside? J. Comput. Appl. Math. 185 (2006), 144–165. <https://doi.org/10.1016/j.cam.2005.02.001>
+
+Theorem 1.1 supplies the positive inside lower bound for degree six on the disk. The family `easwaran_fialkow_petrovic_2006` contains optimal-size exterior rules on the disk and triangle.
+
+> Summary: A moment-matrix obstruction excludes ten positive interior nodes on the closed disk at degree six. The authors construct ten-node formulas with just one exterior node, also for the triangle.
 
 ### I. P. Omelyan, V. B. Solovyan: Improved cubature formulae of high degrees of exactness for the square. J. Comput. Appl. Math. 188 (2006) 190–204. <https://doi.org/10.1016/j.cam.2005.04.005>
 
@@ -331,6 +373,12 @@ Exact analytic geodesic acceleration, delayed gratification, and bold uphill acc
 
 > When minimizing a nonlinear least-squares function, the Levenberg-Marquardt algorithm can suffer from a slow convergence, particularly when it must navigate a narrow canyon en route to a best fit. On the other hand, when the least-squares function is very flat, the algorithm may easily become lost in parameter space. We introduce several improvements to the Levenberg-Marquardt algorithm in order to improve both its convergence speed and robustness to initial parameter guesses. We update the usual step to include a geodesic acceleration correction term, explore a systematic way of accepting uphill steps that may increase the residual sum of squares due to Umrigar and Nightingale, and employ the Broyden method to update the Jacobian matrix. We test these changes by comparing their performance on a number of test problems with standard implementations of the algorithm. We suggest that these two particular challenges, slow convergence and robustness to initial guesses, are complimentary problems. Schemes that improve convergence speed often make the algorithm less robust to the initial guess, and vice versa. We provide an open source implementation of our improvements that allow the user to adjust the algorithm parameters to suit particular needs.
 
+### N. O. Kotelina: Spherical semidesigns and cubature formulae for calculating integrals on a sphere. Dissertation abstract, Saint Petersburg State University (2013), pp. 13–14. <https://dha.spb.ru/PDF/abstractKotelina.pdf>
+
+Proposition 5 gives a 22-node degree-seven positive cubature formula derived from Reznick's earlier Waring identity. The exact coordinates and weights are evaluated by `code/import_kotelina_2013.py`.
+
+> Summary: the work studies weighted and unweighted spherical semidesigns and their relation to cubature, using Waring-type identities for even powers of linear forms.
+
 ### M. Sawa, Y. Xu: On positive cubature rules on the simplex and isometric embeddings (2014). <https://doi.org/10.1090/S0025-5718-2013-02762-7>
 
 The positive symmetric simplex rules are included in the Sawa–Xu family.
@@ -350,6 +398,12 @@ Orbit parametrisation and orthonormal-basis moment equations (`code/cubature_sea
 
 
 > In this paper we describe a methodology for the identification of symmetric quadrature rules inside of quadrilaterals, triangles, tetrahedra, prisms, pyramids, and hexahedra. The methodology is free from manual intervention and is capable of identifying an ensemble of rules with a given strength and a given number of points. We also present polyquad which is an implementation of our methodology. Using polyquad we proceed to derive a complete set of symmetric rules on the aforementioned domains. All rules possess purely positive weights and have all points inside the domain. Many of the rules appear to be new, and an improvement over those tabulated in the literature.
+
+### M. V. Noskov, I. M. Fedotova: Minimal cubature formulas of degree 3 for a torus in R³. Mat. Tr. 18(2) (2015), 49–60. <https://doi.org/10.17377/mattrudy.2015.18.204>
+
+Theorem 3 supplies the minimal six-node degree-three rule for the atlas torus.
+
+> The authors characterize minimal cubature formulas of degree three for a torus, including both the degenerate and nondegenerate radii.
 
 ### S.-A. Papanicolopulos: New fully symmetric and rotationally symmetric cubature rules on the triangle using minimal orthonormal bases. J. Comput. Appl. Math. 294 (2016) 39–48 (arXiv:1411.5631). <https://doi.org/10.1016/j.cam.2015.08.001>
 
@@ -552,6 +606,18 @@ Reference for certified fully symmetric square cubature formulas. Theorems 6.6 a
 
 ### Online collections (no date)
 
+### Z. Cheng, D. Yu: Positive cubature on S²: low-degree rigidity and uniform bounds. arXiv:2609.40210 (2026). <https://arxiv.org/abs/2609.40210>
+
+Theorems 1.1–1.2 and Section 4 establish global lower bounds for positive cubature on S², independent of symmetry. In particular, degree-seven and degree-nine minimum node counts are 22 and 32. The stated degree-eight conjecture is not a proven bound.
+
+> Summary: a hemisphere-rank argument excludes one node beyond the Fisher bound, and known constructions give exact low-degree minimum values. The work gives constructive upper bounds and explicit lower bounds using spherical kernels.
+
+### D. V. Gorbachev: Parametric Families of Minimal Positive Cubature Formulas of Degrees 4 and 6 on the 2-Sphere. arXiv:2610.14287 (2026). <https://arxiv.org/abs/2610.14287>
+
+The paper reproduces Popov's exact formulas and proves the minimum positive node count 18 for degree six. Its rational Legendre coefficients and positivity argument are used for that exact lower bound.
+
+> Summary: the paper analyzes deformation families of minimal positive spherical formulas and gives an elementary lower-bound proof for degree six.
+
 A. Sommariva: Cubature rules on the triangle (simplex). University of Padova, online sets with 26 cited sources; the page shows no date. <https://www.math.unipd.it/~alvise/SETS_CUBATURE_TRIANGLE/rules_triangle.html> Online collection used for comparison.
 
 J. Burkardt: Quadrature rule collections (cube_arbq_rule, tetrahedron_jaskowiec_rule, triangle_wandzura_rule and more). Online collection. <https://people.math.sc.edu/Burkardt/f_src/cube_arbq_rule/cube_arbq_rule.html> Online collection used for comparison.
@@ -620,6 +686,12 @@ Treats stagnation of Levenberg–Marquardt on ill-conditioned problems and propo
 
 > We examine the local convergence of the Levenberg–Marquardt method for the solution of nonlinear least squares problems that are rank-deficient and have nonzero residual. We show that replacing the Jacobian by a truncated singular value decomposition can be numerically unstable. We recommend instead the use of subset selection. We corroborate our recommendations by perturbation analyses and numerical experiments.
 
+### S. De Marchi, M. Marchioro, A. Sommariva: Polynomial approximation and cubature at approximate Fekete and Leja points of the cylinder. Applied Mathematics and Computation 218 (2012), 10617–10629. <https://doi.org/10.1016/j.amc.2012.04.023>
+
+Candidate method for cylinder interpolation; the article describes extracting approximate Fekete or Leja points by matrix pivoting, not a prescribed mathematical formula with fixed nodes.
+
+> Summary: the authors study polynomial interpolation, least-squares approximation and cubature on the product of a unit disk with an interval using discrete extremal point sets extracted from weakly admissible meshes.
+
 ### B. Vioreanu, V. Rokhlin: Spectra of multiplication operators as a numerical tool. SIAM J. Sci. Comput. 36 (2014) A267–A288. <https://doi.org/10.1137/110860082>
 
 A different route to quadratures; not used.
@@ -679,6 +751,12 @@ Least squares construction of cubature formulas that are provably positive and e
 Consistent orbit structures give counting estimates for fully symmetric tetrahedral rules, rather than a universal existence guarantee.
 
 > Derives a basis of invariant polynomials and consistency conditions for the reduced moment equations, then uses integer programming to identify promising orbit structures.
+
+### G. P. Ismatullaev: Construction of cubature formulas for regions symmetrical with respect to coordinate axes. Uzbek Mathematical Journal 69(3) (2025), 93–99. <https://doi.org/10.29229/uzmj.2025-3-9>
+
+The fifth- and seventh-degree source equations concern two variables, with a central node and, in some constructions, derivative evaluations. They do not give a three-dimensional spherical-shell point cubature.
+
+> Summary: construction of cubature formulas on regions symmetric across the coordinate axes using orthogonal polynomials and a reproducing kernel.
 
 ### A. Schwarz, A. Anders, C. Brower, H. Bayraktar, J. Gunnels, K. Clark, R. G. Xu, S. Rodriguez, S. Cayrols, P. Tabaszewski, V. Podlozhnyuk: Guaranteed DGEMM accuracy while using reduced precision tensor cores through extensions of the Ozaki scheme. arXiv:2511.13778 (2025); SCA/HPCAsia 2026. <https://arxiv.org/abs/2511.13778>
 

@@ -186,6 +186,18 @@
     "u": "https://doi.org/10.1016/0045-7825(86)90059-9"
   },
   {
+    "n": 165,
+    "y": "1986",
+    "t": "G. G. Rasputin: Construction of cubature formulas containing preassigned nodes. Izv. Vyssh. Uchebn. Zaved. Mat. (1986), no. 11, 44–51; Soviet Math. (Iz. VUZ) 30(11), 58–67.",
+    "u": "https://www.mathnet.ru/eng/ivm7652"
+  },
+  {
+    "n": 166,
+    "y": "1986",
+    "t": "J. W. Wissmann, T. Becker: Partially Symmetric Cubature Formulas for Even Degrees of Exactness. SIAM J. Numer. Anal. 23 (1986), 676–685.",
+    "u": "https://doi.org/10.1137/0723043"
+  },
+  {
     "n": 7,
     "y": "1987",
     "t": "D. H. Ackley: A Connectionist Machine for Genetic Hillclimbing. Kluwer Academic Publishers (1987).",
@@ -222,10 +234,22 @@
     "u": "https://doi.org/10.1016/0012-365X(92)90552-Q"
   },
   {
+    "n": 160,
+    "y": "1992",
+    "t": "S. B. Stoyanova: Cubature formulae of the fifteenth degree of accuracy for a hypersphere. Comput. Math. Math. Phys. 32(12) (1992), 1675–1683; Zh. Vychisl. Mat. Mat. Fiz. 32(12) (1992), 1843–1852. Equation (9).",
+    "u": "https://www.mathnet.ru/eng/zvmmf2787"
+  },
+  {
     "n": 10,
     "y": "1993",
     "t": "R. Cools, P. Rabinowitz: Monomial cubature rules since “Stroud”: a compilation. Journal of Computational and Applied Mathematics 48(3) (1993), 309–326.",
     "u": "https://doi.org/10.1016/0377-0427(93)90027-9"
+  },
+  {
+    "n": 162,
+    "y": "1994",
+    "t": "A. S. Popov: Cubature formulae for a sphere invariant under cyclic rotation groups. Russ. J. Numer. Anal. Math. Modelling 9(6) (1994), 535–546. DOI: 10.1515/rnam.1994.9.6.535.",
+    "u": "https://doi.org/10.1515/rnam.1994.9.6.535"
   },
   {
     "n": 64,
@@ -244,6 +268,12 @@
     "t": "D. P. Laurie: Calculation of Gauss-Kronrod quadrature rules. Math. Comp. 66(219) (1997), 1133–1145.",
     "u": "https://doi.org/10.1090/S0025-5718-97-00861-2",
     "n": 36
+  },
+  {
+    "n": 159,
+    "y": "1997",
+    "t": "S. B. Stoyanova: A cubature formula of the ninth degree of accuracy for a hypercube. Comput. Math. Math. Phys. 37(9) (1997), 1007–1011; original Zh. Vychisl. Mat. Mat. Fiz. 37(9), 1043–1047, equations (5)–(16), Tables 1–2.",
+    "u": "https://www.mathnet.ru/eng/zvmmf2016"
   },
   {
     "n": 12,
@@ -300,6 +330,12 @@
     "u": "https://doi.org/10.1109/ITW.2003.1216742"
   },
   {
+    "n": 157,
+    "y": "2003",
+    "t": "M. V. Noskov, I. M. Fedotova: On invariant cubature formulas for a torus in R³. Zh. Vychisl. Mat. Mat. Fiz. 43(9) (2003), 1323–1329; Comput. Math. Math. Phys. 43(9), 1270–1276. Examples 1 and 2.",
+    "u": "https://www.mathnet.ru/eng/zvmmf960"
+  },
+  {
     "n": 131,
     "y": "2004",
     "t": "I. H. Sloan, R. S. Womersley: Extremal Systems of Points and Numerical Integration on the Sphere. Advances in Computational Mathematics 21 (2004), 107–125. Author maximum-determinant tables, GNU LGPL numerical data mirror by J. Burkardt.",
@@ -334,6 +370,12 @@
     "y": "2006",
     "t": "J. Waldvogel: Fast Construction of the Fejér and Clenshaw–Curtis Quadrature Rules. BIT Numerical Mathematics 46 (2006), 195–202; Eq. (2.3).",
     "u": "https://people.math.ethz.ch/~waldvoge/Papers/fejer.pdf"
+  },
+  {
+    "n": 167,
+    "y": "2006",
+    "t": "C. Easwaran, L. Fialkow, S. Petrović: Can a minimal degree 6 cubature rule for the disk have all points inside? J. Comput. Appl. Math. 185 (2006), 144–165. Theorem 1.1 and Examples 4–5.",
+    "u": "https://doi.org/10.1016/j.cam.2005.02.001"
   },
   {
     "n": 103,
@@ -426,6 +468,12 @@
     "u": "https://www-user.tu-chemnitz.de/~potts/workgroup/graef/quadrature/index.php.en"
   },
   {
+    "n": 161,
+    "y": "2013",
+    "t": "N. O. Kotelina: Spherical semidesigns and cubature formulae for calculating integrals on a sphere. Dissertation abstract, Saint Petersburg State University (2013), pp. 13–14, Proposition 5, equations (13)–(15); using a Waring identity of B. Reznick (1992).",
+    "u": "https://dha.spb.ru/PDF/abstractKotelina.pdf"
+  },
+  {
     "n": 73,
     "y": "2014",
     "t": "Sawa–Xu: On positive cubature rules on the simplex and isometric embeddings (2014).",
@@ -454,6 +502,12 @@
     "y": "2015",
     "t": "S.-A. Papanicolopulos: Computation of moderate-degree fully-symmetric cubature rules on the triangle using symmetric polynomials and algebraic solving. Computers & Mathematics with Applications 69(7) (2015), 650–666.",
     "u": "https://doi.org/10.1016/j.camwa.2015.02.014"
+  },
+  {
+    "n": 158,
+    "y": "2015",
+    "t": "M. V. Noskov, I. M. Fedotova: Minimal cubature formulas of degree 3 for a torus in R³. Mat. Tr. 18(2) (2015), 49–60; English translation Siberian Adv. Math. 26(2) (2016), 90–98. Theorems 1 and 3.",
+    "u": "https://doi.org/10.17377/mattrudy.2015.18.204"
   },
   {
     "n": 38,
@@ -664,6 +718,18 @@
     "y": "2026",
     "t": "W. A. Mulder: Quadrature rules for the mass and stiffness matrices of finite elements for the wave equation on the 2-, 3- and 4-simplex. arXiv:2607.04995v1 (2026), CC BY 4.0, Tables 8 and 10.",
     "u": "https://arxiv.org/abs/2607.04995"
+  },
+  {
+    "n": 163,
+    "y": "2026",
+    "t": "Z. Cheng, D. Yu: Positive cubature on S²: low-degree rigidity and uniform bounds. arXiv:2609.40210v1 (2026). Theorems 1.1–1.2, 3.4 and Section 4, explicit lower bounds for arbitrary positive sphere cubature.",
+    "u": "https://arxiv.org/abs/2609.40210"
+  },
+  {
+    "n": 164,
+    "y": "2026",
+    "t": "D. V. Gorbachev: Parametric Families of Minimal Positive Cubature Formulas of Degrees 4 and 6 on the 2-Sphere. arXiv:2610.14287 (2026). Popov formulas reproduced on p. 2 and degree-six lower bound in Section 5.",
+    "u": "https://arxiv.org/abs/2610.14287"
   },
   {
     "n": 32,

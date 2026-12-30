@@ -350,6 +350,13 @@ def admissible_lower_bound(family, dom, n, quality):
     if n == 1 and quality == "PO":
         # A single node exact for constants and linears is the centroid.
         strengthen(2, "one-node rule must be the interior centroid")
+    if dom == "disk" and n >= 6 and quality == "PI":
+        # Easwaran, Fialkow and Petrovic (2006), Theorem 1.1,
+        # doi:10.1016/j.cam.2005.02.001: no ten-node positive rule
+        # supported on the closed unit disk is exact through degree six.
+        # Moment rank excludes fewer than ten, and higher degrees inherit
+        # this obstruction. Exterior and signed rules are not restricted.
+        strengthen(11, "Easwaran–Fialkow–Petrovic disk degree-six bound")
     if n >= 3 and dom in ("square", "cube", "disk", "ball", "tesseract"):
         # Möller parity bound, valid also for signed/exterior rules:
         # for degree 2s+1 (the preceding odd degree if n is even), let
@@ -374,6 +381,29 @@ def admissible_lower_bound(family, dom, n, quality):
         # its polynomial relation prevents directly using the full-space
         # dimension in the preceding formula.
         strengthen(2*atlas.DIM[dom], "orthogonal linear/quadratic evaluation ranks")
+    if dom == "sphere" and quality == "PI":
+        # The S² bounds concern strictly positive weights at unit-sphere
+        # points; never transfer them to signed or off-sphere rules.
+        # Degree monotonicity permits the preceding odd degree when n is even.
+        if n >= 3:
+            m = (n-1)//2
+            fisher = (m+1)*(m+2)
+            strengthen(fisher, "positive spherical Fisher bound")
+        if n >= 4:
+            # At N=9, P2 evaluation is square and orthogonal, each weight
+            # 1/9. A distinct node has inner product (-1 +/- sqrt(6))/5
+            # with the other nodes (roots of K2). The linear moment would
+            # force 4+3/(2*sqrt(6)) such plus roots, not an integer.
+            strengthen(10, "no tight positive sphere degree-four formula")
+        if n >= 6:
+            # Gorbachev (2026), arXiv:2610.14287, Section 5.
+            strengthen(18, "positive sphere degree-six bound (Gorbachev)")
+        if n >= 7:
+            # Cheng--Yu (2026), arXiv:2609.40210, Theorem 1.1 and §6.1.
+            # Strict rational inequality is rounded by integer arithmetic.
+            strengthen(fisher+2, "positive sphere Fisher gap (Cheng--Yu)")
+            rational = (160*m*m+400*m+220)//147+1
+            strengthen(rational, "positive sphere rational cap bound (Cheng--Yu)")
     if n == 3 and dom == "tetra" and quality in ("PI","PO","NO"):
         # The tetrahedron's homogeneous barycentric cubic moment tensor
         # has an exact 5-term Hammer decomposition: barycentric columns
