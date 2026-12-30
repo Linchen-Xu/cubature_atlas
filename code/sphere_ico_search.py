@@ -11,6 +11,7 @@ orbits of smallest weight are removed one at a time.  Deterministic.
 """
 import argparse
 import math
+import time
 import sys
 from pathlib import Path
 
@@ -179,6 +180,8 @@ class Problem:
         self.neq = len(self.sel)
 
     def full_residual(self, v, K):
+        if getattr(self, "inv", False):
+            return self.eval_inv(v, K, False)
         sel, neq = self.sel, self.neq
         self.sel, self.neq = None, (self.n + 1) ** 2
         F = self.eval(v, K, False)
@@ -192,7 +195,119 @@ class Problem:
         x = np.stack([np.sin(t) * np.cos(p), np.sin(t) * np.sin(p), np.cos(t)], axis=1)
         return np.einsum("gij,kj->kgi", self.G, x)
 
+    def use_invariants(self):
+        """Octahedral group only: equations as O-invariant combinations of the real harmonics (one row per invariant),
+        evaluated at the K orbit representatives only.  Exactly equivalent to the full system."""
+        from scipy.sparse import block_diag, csr_matrix
+        rot = rotation(np.array([1.0, 1.0, 1.0]), 2 * math.pi / 3)
+        blocks, cand, self.inv_rows = [], [], []
+        for l in range(self.n + 1):
+            idx = [i for i, (ll, m, part) in enumerate(self.rows_all) if ll == l]
+            sub = [i for i in idx if self.rows_all[i][1] % 4 == 0]
+            N = 3 * (2 * l + 1) + 10
+            k = np.arange(N) + 0.5
+            z = 1 - 2 * k / N
+            ph = math.pi * (1 + 5 ** 0.5) * k
+            X = np.stack([np.sqrt(1 - z * z) * np.cos(ph), np.sqrt(1 - z * z) * np.sin(ph), z], axis=1)
+            sv = self.sel, self.neq
+            self.sel, self.neq = None, None
+            ll_rows = [self.rows_all[i] for i in idx]
+            def ev(P):
+                th = np.arccos(np.clip(P[:, 2], -1, 1)); phh = np.arctan2(P[:, 1], P[:, 0])
+                lm = np.array(ll_rows)
+                y = sph_harm_y(lm[:, 0:1], lm[:, 1:2], th[None], phh[None])
+                return np.where(lm[:, 2:3] == 0, y.real, y.imag)
+            self.sel, self.neq = sv
+            Y = ev(X)
+            Yr = ev(X @ rot.T)
+            D = Yr @ np.linalg.pinv(Y)
+            pos = [idx.index(i) for i in sub]
+            A = (D - np.eye(len(idx)))[pos, :]
+            U, sg, _ = np.linalg.svd(A, full_matrices=True)
+            nul = U[:, len(sg):] if False else U[:, [j for j in range(len(pos)) if j >= len(sg) or sg[j] < 1e-8]]
+            blocks.append(csr_matrix(nul.T))
+            cand += sub
+            self.inv_rows += [(l, j) for j in range(nul.shape[1])]
+        self.Cmat = block_diag(blocks, format="csr")
+        self.cand_rows = [self.rows_all[i] for i in cand]
+        self.neq = self.Cmat.shape[0]
+        self.inv = True
+        self.sel = None
+        return self.neq
+
+    def fast_rows(self, th, ph, jac):
+        """Rows (l, m divisible by 4, re/im) of the real harmonics and their theta/phi derivatives by the three-term
+        recursion in l (normalised associated Legendre functions), vectorised over the points; same order as cand_rows."""
+        n = self.n
+        x, sn = np.cos(th), np.sin(th)
+        P = len(th)
+        ms = np.arange(0, n + 1, 4)
+        mf = ms.astype(float)[:, None]
+        c = np.empty(len(ms))
+        pr_, mm = 1.0, 0
+        for i, m in enumerate(ms):
+            while mm < m:
+                mm += 1
+                pr_ *= (2 * mm - 1) / (2 * mm)
+            c[i] = math.sqrt((2 * m + 1) / (4 * math.pi) * pr_)
+        with np.errstate(under="ignore"):
+            start = c[:, None] * sn[None] ** ms[:, None]          # Ybar_mm
+        cp, sp_ = np.cos(ms[:, None] * ph[None]), np.sin(ms[:, None] * ph[None])
+        ym1 = ym2 = np.zeros((len(ms), P))
+        Y, Dt, Dp = [], [], []
+        for l in range(n + 1):
+            if l == 0:
+                y = np.zeros((len(ms), P))
+            else:
+                a = np.sqrt((4.0 * l * l - 1) / np.maximum(l * l - mf ** 2, 1e-300))
+                bb = np.sqrt(np.maximum((l - 1.0) ** 2 - mf ** 2, 0) / (4.0 * (l - 1) ** 2 - 1)) if l > 1 else np.zeros_like(mf)
+                y = a * (x[None] * ym1 - bb * ym2)
+            nm = l // 4 + 1
+            if l % 4 == 0:
+                y[l // 4] = start[l // 4]
+            y[nm:] = 0.0
+            if jac:
+                if l == 0:
+                    dy = np.zeros_like(y)
+                else:
+                    f = np.sqrt((2.0 * l + 1) / (2.0 * l - 1) * np.maximum(l * l - mf ** 2, 0))
+                    dy = (l * x[None] * y - f * ym1) / sn[None]
+                    dy[nm:] = 0.0
+            Y.append(np.vstack([y[:nm] * cp[:nm], y[1:nm] * sp_[1:nm]]))
+            if jac:
+                Dt.append(np.vstack([dy[:nm] * cp[:nm], dy[1:nm] * sp_[1:nm]]))
+                Dp.append(np.vstack([-mf[:nm] * y[:nm] * sp_[:nm], mf[1:nm] * y[1:nm] * cp[1:nm]]))
+            ym2, ym1 = ym1, y
+        Yc = np.vstack(Y)
+        return (Yc, np.vstack(Dt), np.vstack(Dp)) if jac else (Yc, None, None)
+
+    def eval_inv(self, v, K, jac):
+        w, t, p, ws = self.unpack(v, K)
+        ng = len(self.G)
+        th, ph = t, p
+        lm = np.array(self.cand_rows)
+        l, m, part = lm[:, 0:1], lm[:, 1:2], lm[:, 2:3]
+        Y, Dt0, Dp0 = self.fast_rows(th, ph, jac)
+        E = self.Cmat @ Y
+        F = ng * (E @ w)
+        sp = []
+        for s, wsk in zip(self.special, ws):
+            T = np.arccos(np.clip(s[:, 2], -1, 1)); P = np.arctan2(s[:, 1], s[:, 0])
+            ys = sph_harm_y(l, m, T[None], P[None])
+            c = self.Cmat @ np.where(part == 0, ys.real, ys.imag).sum(axis=1)
+            F = F + c * wsk
+            sp.append(c)
+        F[0] -= math.sqrt(4 * math.pi)
+        if not jac:
+            return F
+        Dt = self.Cmat @ Dt0
+        Dp = self.Cmat @ Dp0
+        J = np.hstack([ng * E, ng * Dt * w[None], ng * Dp * w[None], np.stack(sp, axis=1) if sp else np.zeros((self.neq, 0))])
+        return F, J
+
     def eval(self, v, K, jac):
+        if getattr(self, "inv", False):
+            return self.eval_inv(v, K, jac)
         if self.sel is not None and len(self.sel) * K * len(self.G) > 3e7:
             return self.eval_chunked(v, K, jac)
         return self.eval_block(v, K, jac)
@@ -261,7 +376,9 @@ class Problem:
         for it in range(max_nfev):
             if np.abs(F).max() < tol:
                 break
+            t0 = time.time()
             F, J = self.eval(v, K, True)
+            print("  LM it %d: max|F| %.2e cost %.2e lam %.1e (%.0f s)" % (it, np.abs(F).max(), cost, lam, time.time() - t0), flush=True)
             A = J @ J.T
             scale = np.trace(A) / len(A)
             while True:
@@ -327,10 +444,26 @@ def spread_start(pr, K, iters=300):
     return np.arccos(np.clip(x[:, 2], -1, 1)), np.arctan2(x[:, 1], x[:, 0])
 
 
-def eliminate(pr, v, K, log=print, tol=2e-13, checkpoint=None, tries=4):
+def eliminate(pr, v, K, log=print, tol=2e-13, checkpoint=None, tries=4, batch=8):
     ng = len(pr.G)
     while True:
         w, t, p, ws = pr.unpack(v, K)
+        while batch > 1 and not (ws <= 0).any():
+            drop = set(np.argsort(w)[:batch].tolist())
+            keep = [k for k in range(K) if k not in drop]
+            v1 = np.concatenate([w[keep], t[keep], p[keep], ws])
+            x1, F1 = pr.solve(v1, K - batch, max_nfev=60)
+            w1, _, _, ws1 = pr.unpack(x1, K - batch)
+            if np.abs(F1).max() < tol and w1.min() > 0 and (len(ws1) == 0 or ws1.min() > 0):
+                v, K = x1, K - batch
+                w, t, p, ws = pr.unpack(v, K)
+                X, W = pr.nodes(v, K)
+                log("removed %d orbits at once: %d nodes, residual %.1e, min weight %.2e" % (batch, len(W), np.abs(F1).max(), W.min()))
+                if checkpoint:
+                    np.save(checkpoint, np.concatenate([[K], v]))
+            else:
+                log("  batch of %d failed: residual %.1e, min weight %.2e" % (batch, np.abs(F1).max(), w1.min()))
+                batch //= 2
         cand = sorted([(w[k] * ng, "g", k) for k in range(K)] + [(ws[i] * len(pr.special[i]), "s", i) for i in range(len(pr.special))])
         done = False
         for _, kind, idx in cand[:tries]:
@@ -385,6 +518,7 @@ def main():
     ap.add_argument("--group", choices=["I", "O"], default="I", help="icosahedral (60) or octahedral (24) rotation group")
     ap.add_argument("--energy-iters", type=int, default=300, help="L-BFGS iterations of the Riesz-energy start")
     ap.add_argument("--checkpoint", type=Path)
+    ap.add_argument("--start-from", type=Path, help="checkpoint of the energy start (K, then v) to skip that phase")
     ap.add_argument("--rule-dir", type=Path)
     a = ap.parse_args()
     log = lambda *x: print(*x, flush=True)
@@ -396,13 +530,21 @@ def main():
         pr.special = pr.special[len(pr.special) - nsp:] if nsp < 3 else pr.special
         log("resumed: %d orbits" % K)
     else:
-        t, p = spread_start(pr, a.orbits, iters=a.energy_iters)
-        K = len(t)
-        n0 = K * len(pr.G) + sum(len(x) for x in pr.special)
-        v = np.concatenate([np.full(K, 4 * math.pi / n0), t, p, np.full(3, 4 * math.pi / n0)])
-        if a.degree > 60:
+        if a.start_from:
+            arr = np.load(a.start_from)
+            K, v = int(arr[0]), arr[1:]
+        else:
+            t, p = spread_start(pr, a.orbits, iters=a.energy_iters)
+            K = len(t)
+            n0 = K * len(pr.G) + sum(len(x) for x in pr.special)
+            v = np.concatenate([np.full(K, 4 * math.pi / n0), t, p, np.full(3, 4 * math.pi / n0)])
+        if a.degree > 60 and a.group == "O":
+            log("invariant equations: %d" % pr.use_invariants())
+        elif a.degree > 60:
             rank = pr.select_rows(v, K)
             log("selected %d rows (rank %d)" % (pr.neq, rank))
+        if a.checkpoint:
+            np.save(a.checkpoint.with_suffix(".start.npy"), np.concatenate([[K], v]))
         v, F = pr.solve(v, K, max_nfev=100)
         for rnd in range(8):
             if pr.sel is None:
